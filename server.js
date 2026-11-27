@@ -423,7 +423,14 @@ const server = http.createServer((req, res) => {
         )
       );
     }
-
+if (url.pathname === '/favicon.svg') {
+  res.writeHead(200, {
+    'Content-Type': 'image/svg+xml'
+  });
+  return res.end(
+    fs.readFileSync(path.join(__dirname, 'favicon.svg'))
+  );
+}
     res.writeHead(404);
     res.end('Not found');
 
