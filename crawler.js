@@ -71,7 +71,8 @@ async function canCrawl(url) {
 }
 
 function clean(text) {
-  return text.replace(/<[^>]*>/g, ' ')
+  return text
+    .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -101,11 +102,13 @@ async function crawl() {
 
       if (html.length > 2000000) continue;
 
-      if (/\bnoindex\b/i.test(
-        response.headers.get('x-robots-tag') || ''
-      )) continue;
+      const robotsHeader =
+        response.headers.get('x-robots-tag') || '';
 
-      if (/<meta\b[^>]*\bnoindex\b[^>]*>/i.test(html))
+      if (/\b(noindex|none)\b/i.test(robotsHeader))
+        continue;
+
+      if (/<meta\b[^>]*\b(noindex|none)\b[^>]*>/i.test(html))
         continue;
 
       const title = clean(
@@ -118,10 +121,20 @@ async function crawl() {
         ?.[1] || title
       );
 
+      const bodyText = clean(
+        (html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)
+        ?.[1] || '')
+        .replace(
+          /<(script|style|noscript|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
+          ' '
+        )
+      ).slice(0, 15000);
+
       pages.push({
         title,
         url,
-        description
+        description,
+        content: bodyText
       });
 
       fs.writeFileSync(
@@ -135,6 +148,9 @@ async function crawl() {
       );
 
       console.log('Indexed:', pages.length, title);
+
+      if (/\bnofollow\b/i.test(robotsHeader))
+        continue;
 
       if (/<meta\b[^>]*\bnofollow\b[^>]*>/i.test(html))
         continue;
