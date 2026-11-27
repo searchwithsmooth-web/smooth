@@ -1,0 +1,11 @@
+
+{
+  "name": "smooth-search",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SMOOTH Independent Search Engine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
