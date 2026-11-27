@@ -4,58 +4,61 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
+const PORT = process.env.PORT || 8080;
+const INDEX_FILE = path.join(__dirname, 'search-index.json');
+const CRAWL_INTERVAL = 6 * 60 * 60 * 1000;
+
+let index = [];
+let vocabulary = new Set();
+let indexTime = -1;
+let crawlerRunning = false;
+
 const websites = [
   {
     title: 'Wikipedia',
-    url: 'https://www.wikipedia.org/',
-    description: 'Knowledge, history, science and education'
+    url: 'https://en.wikipedia.org/',
+    description: 'Knowledge history science education'
   },
   {
     title: 'YouTube',
     url: 'https://www.youtube.com/',
-    description: 'Videos, music and gaming'
+    description: 'Videos music gaming entertainment'
   },
   {
     title: 'GitHub',
     url: 'https://github.com/',
-    description: 'Coding, programming and software'
-  },
-  {
-    title: 'NASA',
-    url: 'https://www.nasa.gov/',
-    description: 'Space, planets and astronomy'
+    description: 'Coding programming software'
   },
   {
     title: 'ISRO',
     url: 'https://www.isro.gov.in/',
-    description: 'Indian space research and satellites'
+    description: 'Indian space research satellites'
+  },
+  {
+    title: 'NASA',
+    url: 'https://www.nasa.gov/',
+    description: 'Space planets astronomy'
   },
   {
     title: 'NCERT',
     url: 'https://ncert.nic.in/',
-    description: 'School education, textbooks and science'
+    description: 'School textbooks education'
   },
   {
     title: 'CBSE',
     url: 'https://www.cbse.gov.in/',
-    description: 'School examinations and syllabus'
-  },
-  {
-    title: 'Khan Academy',
-    url: 'https://www.khanacademy.org/',
-    description: 'Math, science and online learning'
+    description: 'School exams results syllabus'
   }
 ];
 
 const stopWords = new Set([
   'about', 'the', 'a', 'an', 'is',
-  'are', 'was', 'were', 'of', 'in',
-  'on', 'at', 'to', 'for', 'and',
-  'what', 'who', 'how', 'why',
-  'tell', 'me', 'please', 'with',
-  'information', 'give', 'explain',
-  'क्या', 'है', 'के', 'बारे', 'में',
-  'बताओ', 'और', 'का', 'की'
+  'are', 'of', 'in', 'on', 'to',
+  'for', 'and', 'what', 'who',
+  'how', 'why', 'tell', 'me',
+  'please', 'information',
+  'क्या', 'है', 'के', 'बारे',
+  'में', 'बताओ', 'और', 'का', 'की'
 ]);
 
 function normalize(text) {
@@ -66,165 +69,288 @@ function normalize(text) {
     .trim();
 }
 
-function tokenize(text) {
+function tokens(text) {
   return normalize(text)
     .split(/\s+/)
     .filter(Boolean);
 }
 
-function getIndex() {
-  const index = new Map(
-    websites.map(site => [site.url, site])
-  );
-
-  try {
-    const crawled = JSON.parse(
-      fs.readFileSync(
-        path.join(__dirname, 'search-index.json'),
-        'utf8'
-      )
-    );
-
-    for (const page of crawled) {
-      const old = index.get(page.url);
-
-      index.set(page.url, {
-        ...page,
-        description: [
-          old?.description,
-          page.description
-        ].filter(Boolean).join(' ')
-      });
-    }
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      console.error('Index error:', error.message);
-    }
-  }
-
-  return [...index.values()];
-}
-
-function search(query) {
-  query = normalize(query.slice(0, 200));
-
-  if (!query) return [];
-
-  const words = [...new Set(
-    tokenize(query).filter(
+function keywords(text) {
+  return [...new Set(
+    tokens(text).filter(
       word => !stopWords.has(word)
     )
   )];
+}
 
+function refreshIndex() {
+  let modified = 0;
+
+  try {
+    modified = fs.statSync(INDEX_FILE).mtimeMs;
+  } catch {}
+
+  if (modified === indexTime) return;
+
+  const unique = new Map();
+
+  let crawled = [];
+
+  try {
+    crawled = JSON.parse(
+      fs.readFileSync(INDEX_FILE, 'utf8')
+    );
+
+    if (!Array.isArray(crawled)) {
+      throw new Error('Invalid index');
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') return;
+  }
+
+  for (const site of [...websites, ...crawled]) {
+    try {
+      const url = new URL(site.url);
+
+      if (url.protocol !== 'https:' &&
+          url.protocol !== 'http:') continue;
+
+      url.hash = '';
+
+      const key = url.href.replace(/\/$/, '');
+
+      const old = unique.get(key);
+
+      unique.set(key, {
+        ...old,
+        ...site,
+        url: url.href
+      });
+    } catch {}
+  }
+
+  const nextVocabulary = new Set();
+
+  index = [...unique.values()].map(site => {
+    const title = normalize(site.title);
+    const description = normalize(site.description);
+    const content = normalize(site.content);
+    const url = normalize(site.url);
+
+    const titleWords = new Set(tokens(title));
+    const descriptionWords = new Set(tokens(description));
+    const contentWords = new Set(tokens(content));
+    const urlWords = new Set(tokens(url));
+
+    for (const word of [
+      ...titleWords,
+      ...descriptionWords,
+      ...contentWords
+    ]) {
+      if (
+        word.length >= 3 &&
+        word.length <= 30 &&
+        !stopWords.has(word) &&
+        nextVocabulary.size < 50000
+      ) {
+        nextVocabulary.add(word);
+      }
+    }
+
+    return {
+      ...site,
+      titleText: title,
+      descriptionText: description,
+      contentText: content,
+      titleWords,
+      descriptionWords,
+      contentWords,
+      urlWords
+    };
+  });
+
+  vocabulary = nextVocabulary;
+  indexTime = modified;
+}
+
+function distance(a, b) {
+  let previous = Array.from(
+    { length: b.length + 1 },
+    (_, i) => i
+  );
+
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] +
+          (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+
+    previous = current;
+  }
+
+  return previous[b.length];
+}
+
+function correctWord(word) {
+  if (
+    vocabulary.has(word) ||
+    word.length < 4 ||
+    word.length > 25 ||
+    !/^[a-z]+$/.test(word)
+  ) {
+    return word;
+  }
+
+  let best = word;
+  let bestDistance = word.length >= 7 ? 3 : 2;
+  let tied = false;
+
+  for (const candidate of vocabulary) {
+    if (
+      Math.abs(candidate.length - word.length)
+      >= bestDistance
+    ) continue;
+
+    const d = distance(word, candidate);
+
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = candidate;
+      tied = false;
+    } else if (d === bestDistance) {
+      tied = true;
+    }
+  }
+
+  return tied ? word : best;
+}
+
+function rank(words) {
   if (!words.length) return [];
 
   const phrase = words.join(' ');
 
-  return getIndex()
-    .map(site => {
-      const title = normalize(site.title);
-      const description = normalize(site.description);
-      const content = normalize(site.content);
-      const url = normalize(site.url);
+  return index.map(site => {
+    let score = 0;
 
-      const titleWords = new Set(tokenize(title));
-      const descriptionWords = new Set(
-        tokenize(description)
-      );
-      const contentWords = new Set(tokenize(content));
-      const urlWords = new Set(tokenize(url));
+    for (const word of words) {
+      let matched = false;
 
-      let score = 0;
-      let matchedWords = 0;
-
-      for (const word of words) {
-        let matched = false;
-
-        if (titleWords.has(word)) {
-          score += 20;
-          matched = true;
-        }
-
-        if (descriptionWords.has(word)) {
-          score += 10;
-          matched = true;
-        }
-
-        if (contentWords.has(word)) {
-          score += 3;
-          matched = true;
-        }
-
-        if (urlWords.has(word)) {
-          score += 2;
-          matched = true;
-        }
-
-        if (matched) matchedWords++;
+      if (site.titleWords.has(word)) {
+        score += 30;
+        matched = true;
       }
 
-      if (matchedWords !== words.length) {
-        return null;
+      if (site.descriptionWords.has(word)) {
+        score += 15;
+        matched = true;
       }
 
-      if ((' ' + title + ' ').includes(' ' + phrase + ' ')) {
-        score += 50;
+      if (site.contentWords.has(word)) {
+        score += 4;
+        matched = true;
       }
 
-      if ((' ' + description + ' ').includes(' ' + phrase + ' ')) {
-        score += 25;
+      if (site.urlWords.has(word)) {
+        score += 3;
+        matched = true;
       }
 
-      if ((' ' + content + ' ').includes(' ' + phrase + ' ')) {
-        score += 10;
-      }
+      if (!matched) return null;
+    }
 
-      return {
-        title: site.title,
-        url: site.url,
-        description: site.description,
-        score
-      };
-    })
+    if (
+      (' ' + site.titleText + ' ')
+        .includes(' ' + phrase + ' ')
+    ) score += 60;
+
+    if (
+      (' ' + site.descriptionText + ' ')
+        .includes(' ' + phrase + ' ')
+    ) score += 30;
+
+    if (
+      (' ' + site.contentText + ' ')
+        .includes(' ' + phrase + ' ')
+    ) score += 10;
+
+    return {
+      title: site.title,
+      url: site.url,
+      description: site.description,
+      score
+    };
+  })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score)
     .slice(0, 50);
 }
 
-const server = http.createServer((req, res) => {
-  const url = new URL(
-    req.url,
-    'http://localhost'
-  );
+function search(query) {
+  refreshIndex();
 
-  if (url.pathname === '/api/search') {
-    const query = url.searchParams.get('q') || '';
-    const results = search(query);
+  const words = keywords(query.slice(0, 200));
 
-    res.writeHead(200, {
-      'Content-Type': 'application/json; charset=utf-8'
-    });
+  const results = rank(words);
 
-    return res.end(JSON.stringify(results));
+  if (results.length || !words.length) {
+    return results;
   }
 
-  if (url.pathname === '/') {
-    res.writeHead(200, {
-      'Content-Type': 'text/html; charset=utf-8'
-    });
+  const corrected = words.map(correctWord);
 
-    return res.end(
-      fs.readFileSync(
-        path.join(__dirname, 'index.html')
-      )
-    );
+  if (corrected.join(' ') !== words.join(' ')) {
+    return rank(corrected).map(result => ({
+      ...result,
+      correctedQuery: corrected.join(' ')
+    }));
   }
 
-  res.writeHead(404);
-  res.end('Not found');
-});
+  return [];
+}
+
+function suggestions(query) {
+  refreshIndex();
+
+  const q = normalize(query.slice(0, 100));
+
+  if (!q) return [];
+
+  const matches = new Set();
+
+  for (const site of index) {
+    if (site.titleText.includes(q)) {
+      matches.add(site.title);
+    }
+
+    if (matches.size >= 8) break;
+  }
+
+  return [...matches];
+}
+
+function json(res, data, status = 200) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+
+  res.end(JSON.stringify(data));
+}
 
 function runCrawler() {
+  if (crawlerRunning) return;
+
+  crawlerRunning = true;
+
+  console.log('Starting SMOOTH crawler');
+
   const crawler = spawn(
     process.execPath,
     [path.join(__dirname, 'crawler.js')],
@@ -232,19 +358,95 @@ function runCrawler() {
   );
 
   crawler.on('error', error => {
+    crawlerRunning = false;
     console.error('Crawler error:', error.message);
   });
 
   crawler.on('exit', code => {
+    crawlerRunning = false;
+    refreshIndex();
+
     console.log('Crawler finished:', code);
+    console.log('Searchable pages:', index.length);
   });
 }
 
-server.listen(
-  process.env.PORT || 8080,
-  '0.0.0.0',
-  () => {
-    console.log('SMOOTH Search Engine 4.0 is running');
-    runCrawler();
+const server = http.createServer((req, res) => {
+  try {
+    const url = new URL(
+      req.url,
+      'http://localhost'
+    );
+
+    if (req.method !== 'GET') {
+      return json(res, {
+        error: 'Method not allowed'
+      }, 405);
+    }
+
+    if (url.pathname === '/api/search') {
+      return json(
+        res,
+        search(url.searchParams.get('q') || '')
+      );
+    }
+
+    if (url.pathname === '/api/suggest') {
+      return json(
+        res,
+        suggestions(url.searchParams.get('q') || '')
+      );
+    }
+
+    if (url.pathname === '/api/status') {
+      refreshIndex();
+
+      return json(res, {
+        engine: 'SMOOTH',
+        version: '6.0',
+        indexedPages: index.length,
+        crawlerRunning
+      });
+    }
+
+    if (
+      url.pathname === '/' ||
+      url.pathname === '/index.html'
+    ) {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8'
+      });
+
+      return res.end(
+        fs.readFileSync(
+          path.join(__dirname, 'index.html')
+        )
+      );
+    }
+
+    res.writeHead(404);
+    res.end('Not found');
+
+  } catch (error) {
+    console.error(error.message);
+
+    if (!res.headersSent) {
+      json(res, {
+        error: 'Internal server error'
+      }, 500);
+    } else {
+      res.end();
+    }
   }
-);
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  refreshIndex();
+
+  console.log('SMOOTH Search Engine 6.0 is running');
+  console.log('Searchable pages:', index.length);
+
+  runCrawler();
+
+  setInterval(runCrawler, CRAWL_INTERVAL);
+});
