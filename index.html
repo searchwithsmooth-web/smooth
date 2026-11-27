@@ -1,5 +1,199 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMOOTH</title><style>*{box-sizing:border-box}body{isolation:isolate;margin:0;background:#183e4c;color:white;font:16px Arial,sans-serif}.bg{position:fixed;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .65s;z-index:-2}.bg.on{opacity:1}body:before{content:'';position:fixed;inset:0;background:#0005;z-index:-1}main{min-height:100vh;display:grid;place-content:center;text-align:center;padding:20px}h1{font-size:clamp(48px,12vw,100px);letter-spacing:-5px;margin:0 0 25px;text-shadow:0 2px 8px #0008}form{display:flex;background:white;border-radius:40px;padding:8px;width:min(600px,90vw);box-shadow:0 4px 24px #0005}input{flex:1;min-width:0;border:0;padding:12px 18px;font-size:18px;border-radius:40px}button{border:0;border-radius:30px;padding:12px 20px;cursor:pointer}footer{position:fixed;bottom:15px;left:15px;right:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}a{color:white}#credit{background:#0009;padding:8px;border-radius:8px} @media(prefers-reduced-motion:reduce){.bg{transition:none}}</style><div class="bg" id="a"></div><div class="bg" id="b"></div><main><h1><span style="color:#4285f4">S</span><span style="color:#ea4335">M</span><span style="color:#fbbc05">O</span><span style="color:#4285f4">O</span><span style="color:#34a853">T</span><span style="color:#ea4335">H</span></h1><form action="https://www.google.com/search"><input name="q" placeholder="Search the web" aria-label="Search the web" required><button>Search</button></form></main><footer><a id="credit" target="_blank" rel="noopener">Loading scenic photographs…</a></footer><script>
-const places=['Kedarnath temple','Golden Temple Amritsar','Badrinath temple','Konark Sun Temple','Meenakshi temple Madurai','Hampi Virupaksha temple','Taj Mahal Agra','Hawa Mahal Jaipur','Mehrangarh Fort Jodhpur','Pangong lake Ladakh','Nubra valley Ladakh','Gulmarg Kashmir','Dal lake Srinagar','Rohtang pass Himalayas','Valley of Flowers Uttarakhand','Munnar tea hills Kerala','Athirappilly waterfall','Jog Falls Karnataka','Dudhsagar waterfall Goa','Varkala cliff Kerala'];
-for(let i=places.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[places[i],places[j]]=[places[j],places[i]]}let photos=[],index=-1,layer=0;const credit=document.querySelector('#credit');
-async function load(place){try{let u=new URL('https://commons.wikimedia.org/w/api.php');u.search=new URLSearchParams({action:'query',generator:'search',gsrsearch:place+' filetype:bitmap',gsrnamespace:'6',gsrlimit:'12',prop:'imageinfo',iiprop:'url|size|mime',iiurlwidth:'1600',format:'json',origin:'*'});let r=await fetch(u,{signal:AbortSignal.timeout(12000)});let data=await r.json();let candidates=Object.values(data.query?.pages||{}).map(p=>p.imageinfo?.[0]).filter(p=>p&&p.width>=1000&&p.width/p.height>1.25&&/image\/(jpeg|png)/.test(p.mime));for(let p of candidates.slice(0,4)){try{let im=new Image();im.src=p.thumburl||p.url;await im.decode();if(photos.some(x=>x.url===im.src))continue;photos.push({url:im.src,place,source:p.descriptionurl});if(index===-1)next();return}catch{}}}catch{}}
-function next(){if(!photos.length)return;index=(index+1)%photos.length;let p=photos[index],incoming=document.getElementById(layer?'a':'b'),outgoing=document.getElementById(layer?'b':'a');incoming.style.backgroundImage='url('+JSON.stringify(p.url)+')';incoming.classList.add('on');outgoing.classList.remove('on');layer=1-layer;credit.textContent=p.place+' · Wikimedia Commons · '+photos.length+'/20 loaded';credit.href=p.source}setInterval(next,3000);(async()=>{for(let i=0;i<places.length;i+=3)await Promise.all(places.slice(i,i+3).map(load));if(!photos.length)credit.textContent='Photos unavailable — check internet access and reopen in Chrome.'})();</script></html>
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMOOTH</title>
+<style>
+*{box-sizing:border-box}
+body{isolation:isolate;margin:0;background:#183e4c;color:white;font:16px Arial,sans-serif}
+.bg{position:fixed;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .65s;z-index:-2}
+.bg.on{opacity:1}
+body:before{content:'';position:fixed;inset:0;background:#0005;z-index:-1}
+main{min-height:100vh;display:grid;place-content:center;text-align:center;padding:20px}
+h1{font-size:clamp(48px,12vw,100px);letter-spacing:-5px;margin:0 0 25px;text-shadow:0 2px 8px #0008}
+form{display:flex;background:white;border-radius:40px;padding:8px;width:min(600px,90vw);box-shadow:0 4px 24px #0005}
+input{flex:1;min-width:0;border:0;padding:12px 18px;font-size:18px;border-radius:40px}
+button{border:0;border-radius:30px;padding:12px 20px;cursor:pointer}
+footer{position:fixed;bottom:15px;left:15px;right:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+a{color:white}
+#credit{background:#0009;padding:8px;border-radius:8px}
+#results{width:min(600px,90vw);text-align:left;margin:20px auto 60px}
+.result{background:#fff;color:#333;padding:18px;margin-bottom:12px;border-radius:15px}
+.result a{color:#1758c7;font-size:21px;text-decoration:none}
+.result p{margin:8px 0}
+.result small{color:#26734d;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.bg{transition:none}}
+</style>
+
+<div class="bg" id="a"></div>
+<div class="bg" id="b"></div>
+
+<main>
+<h1><span style="color:#4285f4">S</span><span style="color:#ea4335">M</span><span style="color:#fbbc05">O</span><span style="color:#4285f4">O</span><span style="color:#34a853">T</span><span style="color:#ea4335">H</span></h1>
+
+<form id="searchForm">
+<input id="query" name="q" placeholder="Search the web" aria-label="Search the web" required>
+<button>Search</button>
+</form>
+
+<div id="results" aria-live="polite"></div>
+</main>
+
+<footer>
+<a id="credit" target="_blank" rel="noopener">Loading scenic photographs…</a>
+</footer>
+
+<script>
+const form = document.getElementById('searchForm');
+const results = document.getElementById('results');
+
+form.addEventListener('submit', async function(e){
+  e.preventDefault();
+
+  const q = document.getElementById('query').value.trim();
+  if(!q) return;
+
+  results.textContent = 'Searching SMOOTH...';
+
+  try{
+    const response = await fetch('/api/search?q=' + encodeURIComponent(q));
+    if(!response.ok) throw new Error('Search unavailable');
+
+    const data = await response.json();
+    results.replaceChildren();
+
+    if(!data.length){
+      results.textContent = 'No results found in the SMOOTH index.';
+      return;
+    }
+
+    for(const site of data){
+      const card = document.createElement('div');
+      card.className = 'result';
+
+      const link = document.createElement('a');
+      link.href = site.url;
+      link.textContent = site.title;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+
+      const url = document.createElement('small');
+      url.textContent = site.url;
+
+      const description = document.createElement('p');
+      description.textContent = site.description;
+
+      card.append(link, document.createElement('br'), url, description);
+      results.appendChild(card);
+    }
+  }catch{
+    results.textContent = 'SMOOTH search server is unavailable. Please try again.';
+  }
+});
+
+const places=[
+'Kedarnath temple',
+'Golden Temple Amritsar',
+'Badrinath temple',
+'Konark Sun Temple',
+'Meenakshi temple Madurai',
+'Hampi Virupaksha temple',
+'Taj Mahal Agra',
+'Hawa Mahal Jaipur',
+'Mehrangarh Fort Jodhpur',
+'Pangong lake Ladakh',
+'Nubra valley Ladakh',
+'Gulmarg Kashmir',
+'Dal lake Srinagar',
+'Rohtang pass Himalayas',
+'Valley of Flowers Uttarakhand',
+'Munnar tea hills Kerala',
+'Athirappilly waterfall',
+'Jog Falls Karnataka',
+'Dudhsagar waterfall Goa',
+'Varkala cliff Kerala'
+];
+
+for(let i=places.length-1;i>0;i--){
+  let j=Math.floor(Math.random()*(i+1));
+  [places[i],places[j]]=[places[j],places[i]];
+}
+
+let photos=[],index=-1,layer=0;
+const credit=document.querySelector('#credit');
+
+async function load(place){
+  try{
+    let u=new URL('https://commons.wikimedia.org/w/api.php');
+    u.search=new URLSearchParams({
+      action:'query',
+      generator:'search',
+      gsrsearch:place+' filetype:bitmap',
+      gsrnamespace:'6',
+      gsrlimit:'12',
+      prop:'imageinfo',
+      iiprop:'url|size|mime',
+      iiurlwidth:'1600',
+      format:'json',
+      origin:'*'
+    });
+
+    let r=await fetch(u,{signal:AbortSignal.timeout(12000)});
+    let data=await r.json();
+
+    let candidates=Object.values(data.query?.pages||{})
+      .map(p=>p.imageinfo?.[0])
+      .filter(p=>p&&p.width>=1000&&p.width/p.height>1.25&&/image\/(jpeg|png)/.test(p.mime));
+
+    for(let p of candidates.slice(0,4)){
+      try{
+        let im=new Image();
+        im.src=p.thumburl||p.url;
+        await im.decode();
+
+        if(photos.some(x=>x.url===im.src))continue;
+
+        photos.push({
+          url:im.src,
+          place,
+          source:p.descriptionurl
+        });
+
+        if(index===-1)next();
+        return;
+      }catch{}
+    }
+  }catch{}
+}
+
+function next(){
+  if(!photos.length)return;
+
+  index=(index+1)%photos.length;
+
+  let p=photos[index],
+  incoming=document.getElementById(layer?'a':'b'),
+  outgoing=document.getElementById(layer?'b':'a');
+
+  incoming.style.backgroundImage='url('+JSON.stringify(p.url)+')';
+  incoming.classList.add('on');
+  outgoing.classList.remove('on');
+
+  layer=1-layer;
+
+  credit.textContent=p.place+' · Wikimedia Commons · '+photos.length+'/20 loaded';
+  credit.href=p.source;
+}
+
+setInterval(next,3000);
+
+(async()=>{
+  for(let i=0;i<places.length;i+=3)
+    await Promise.all(places.slice(i,i+3).map(load));
+
+  if(!photos.length)
+    credit.textContent='Photos unavailable — check internet access.';
+})();
+</script>
+</html>
