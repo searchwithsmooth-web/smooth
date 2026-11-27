@@ -47,6 +47,31 @@ const websites = [
   }
 ];
 
+const stopWords = new Set([
+  'about', 'the', 'a', 'an', 'is',
+  'are', 'was', 'were', 'of', 'in',
+  'on', 'at', 'to', 'for', 'and',
+  'what', 'who', 'how', 'why',
+  'tell', 'me', 'please', 'with',
+  'information', 'give', 'explain',
+  'क्या', 'है', 'के', 'बारे', 'में',
+  'बताओ', 'और', 'का', 'की'
+]);
+
+function normalize(text) {
+  return String(text || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function tokenize(text) {
+  return normalize(text)
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
 function getIndex() {
   const index = new Map(
     websites.map(site => [site.url, site])
@@ -71,37 +96,88 @@ function getIndex() {
         ].filter(Boolean).join(' ')
       });
     }
-  } catch {}
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.error('Index error:', error.message);
+    }
+  }
 
   return [...index.values()];
 }
 
 function search(query) {
-  query = query.trim().toLowerCase().slice(0, 200);
+  query = normalize(query.slice(0, 200));
 
   if (!query) return [];
 
-  const words = [...new Set(query.split(/\s+/))];
+  const words = [...new Set(
+    tokenize(query).filter(
+      word => !stopWords.has(word)
+    )
+  )];
+
+  if (!words.length) return [];
+
+  const phrase = words.join(' ');
 
   return getIndex()
     .map(site => {
-      const title = (site.title || '').toLowerCase();
-      const description = (site.description || '').toLowerCase();
-      const content = (site.content || '').toLowerCase();
-      const url = site.url.toLowerCase();
+      const title = normalize(site.title);
+      const description = normalize(site.description);
+      const content = normalize(site.content);
+      const url = normalize(site.url);
+
+      const titleWords = new Set(tokenize(title));
+      const descriptionWords = new Set(
+        tokenize(description)
+      );
+      const contentWords = new Set(tokenize(content));
+      const urlWords = new Set(tokenize(url));
 
       let score = 0;
+      let matchedWords = 0;
 
       for (const word of words) {
-        if (title.includes(word)) score += 10;
-        if (description.includes(word)) score += 5;
-        if (content.includes(word)) score += 2;
-        if (url.includes(word)) score += 1;
+        let matched = false;
+
+        if (titleWords.has(word)) {
+          score += 20;
+          matched = true;
+        }
+
+        if (descriptionWords.has(word)) {
+          score += 10;
+          matched = true;
+        }
+
+        if (contentWords.has(word)) {
+          score += 3;
+          matched = true;
+        }
+
+        if (urlWords.has(word)) {
+          score += 2;
+          matched = true;
+        }
+
+        if (matched) matchedWords++;
       }
 
-      if (title.includes(query)) score += 20;
-      if (description.includes(query)) score += 10;
-      if (content.includes(query)) score += 5;
+      if (matchedWords !== words.length) {
+        return null;
+      }
+
+      if ((' ' + title + ' ').includes(' ' + phrase + ' ')) {
+        score += 50;
+      }
+
+      if ((' ' + description + ' ').includes(' ' + phrase + ' ')) {
+        score += 25;
+      }
+
+      if ((' ' + content + ' ').includes(' ' + phrase + ' ')) {
+        score += 10;
+      }
 
       return {
         title: site.title,
@@ -110,13 +186,16 @@ function search(query) {
         score
       };
     })
-    .filter(site => site.score > 0)
+    .filter(Boolean)
     .sort((a, b) => b.score - a.score)
     .slice(0, 50);
 }
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  const url = new URL(
+    req.url,
+    'http://localhost'
+  );
 
   if (url.pathname === '/api/search') {
     const query = url.searchParams.get('q') || '';
@@ -165,7 +244,7 @@ server.listen(
   process.env.PORT || 8080,
   '0.0.0.0',
   () => {
-    console.log('SMOOTH Search Engine 3.0 is running');
+    console.log('SMOOTH Search Engine 4.0 is running');
     runCrawler();
   }
 );
