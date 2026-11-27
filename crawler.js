@@ -1,62 +1,122 @@
 
 const fs = require('fs');
 
+const MAX_PAGES = 100;
+const MAX_ATTEMPTS = 150;
+const DELAY = 3000;
+const agent = 'SmoothSearchBot';
+
 const seeds = [
   'https://www.nasa.gov/',
   'https://www.isro.gov.in/',
   'https://www.wikipedia.org/',
   'https://ncert.nic.in/',
   'https://www.cbse.gov.in/',
-  'https://www.khanacademy.org/'
+  'https://www.khanacademy.org/',
+  'https://www.w3.org/',
+  'https://www.python.org/',
+  'https://nodejs.org/',
+  'https://www.gnu.org/'
 ];
 
-const agent = 'SmoothSearchBot';
-const delay = ms => new Promise(r => setTimeout(r, ms));
+const allowed = new Set(
+  seeds.map(url => new URL(url).origin)
+);
+
+const queue = [...seeds];
+const visited = new Set();
+const pages = [];
+const permissions = new Map();
+
+const delay = ms =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+async function request(url) {
+  await delay(DELAY);
+
+  return fetch(url, {
+    headers: {'User-Agent': agent},
+    signal: AbortSignal.timeout(15000),
+    redirect: 'error'
+  });
+}
+
+async function canCrawl(url) {
+  const origin = new URL(url).origin;
+
+  if (permissions.has(origin)) {
+    return permissions.get(origin);
+  }
+
+  let permitted = false;
+
+  try {
+    const response = await request(
+      origin + '/robots.txt'
+    );
+
+    if (response.status === 404) {
+      permitted = true;
+    } else if (response.ok) {
+      const rules = await response.text();
+
+      permitted =
+        !/^\s*Disallow\s*:\s*[^#\s]/im.test(rules) &&
+        !/^\s*Crawl-delay\s*:/im.test(rules);
+    }
+  } catch {}
+
+  permissions.set(origin, permitted);
+  return permitted;
+}
+
+function clean(text) {
+  return text.replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 async function crawl() {
-  const pages = [];
+  while (
+    queue.length &&
+    pages.length < MAX_PAGES &&
+    visited.size < MAX_ATTEMPTS
+  ) {
+    const url = queue.shift();
 
-  for (const url of seeds) {
+    if (visited.has(url)) continue;
+    visited.add(url);
+
     try {
-      const robots = await fetch(
-        new URL('/robots.txt', url),
-        {
-          headers: {'User-Agent': agent},
-          signal: AbortSignal.timeout(10000),
-          redirect: 'error'
-        }
-      );
+      if (!(await canCrawl(url))) continue;
 
-      if (robots.status !== 404) {
-        if (!robots.ok) continue;
-        const rules = await robots.text();
-
-        // Conservative policy: skip sites with restrictions.
-        if (/^\s*Disallow\s*:\s*\S/im.test(rules)) continue;
-        if (/^\s*Crawl-delay\s*:/im.test(rules)) continue;
-      }
-
-      await delay(3000);
-
-      const response = await fetch(url, {
-        headers: {'User-Agent': agent},
-        signal: AbortSignal.timeout(15000),
-        redirect: 'error'
-      });
+      const response = await request(url);
 
       if (!response.ok) continue;
+
       if (!response.headers.get('content-type')
-          ?.includes('text/html')) continue;
+        ?.includes('text/html')) continue;
 
       const html = await response.text();
 
-      const title = html.match(
-        /<title[^>]*>([\s\S]*?)<\/title>/i
-      )?.[1]?.trim() || new URL(url).hostname;
+      if (html.length > 2000000) continue;
 
-      const description = html.match(
-        /<meta\s+name=["']description["']\s+content=["']([^"']*)/i
-      )?.[1] || title;
+      if (/\bnoindex\b/i.test(
+        response.headers.get('x-robots-tag') || ''
+      )) continue;
+
+      if (/<meta\b[^>]*\bnoindex\b[^>]*>/i.test(html))
+        continue;
+
+      const title = clean(
+        html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+        ?.[1] || new URL(url).hostname
+      );
+
+      const description = clean(
+        html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)/i)
+        ?.[1] || title
+      );
 
       pages.push({
         title,
@@ -64,20 +124,53 @@ async function crawl() {
         description
       });
 
-      console.log('Indexed:', title);
+      fs.writeFileSync(
+        __dirname + '/search-index.tmp',
+        JSON.stringify(pages, null, 2)
+      );
 
-    } catch (error) {
+      fs.renameSync(
+        __dirname + '/search-index.tmp',
+        __dirname + '/search-index.json'
+      );
+
+      console.log('Indexed:', pages.length, title);
+
+      if (/<meta\b[^>]*\bnofollow\b[^>]*>/i.test(html))
+        continue;
+
+      const links = html.matchAll(
+        /<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi
+      );
+
+      for (const match of links) {
+        if (queue.length >= 500) break;
+        if (/\bnofollow\b/i.test(match[0])) continue;
+
+        try {
+          const link = new URL(match[1], url);
+          link.hash = '';
+
+          if (!allowed.has(link.origin)) continue;
+          if (link.username || link.password) continue;
+          if (link.search) continue;
+
+          if (/\.(pdf|jpg|png|zip|mp4|exe|svg)$/i
+            .test(link.pathname)) continue;
+
+          if (/login|logout|signup|register|account|checkout|delete/i
+            .test(link.pathname)) continue;
+
+          if (!visited.has(link.href) &&
+              !queue.includes(link.href)) {
+            queue.push(link.href);
+          }
+        } catch {}
+      }
+
+    } catch {
       console.log('Skipped:', url);
     }
-
-    await delay(3000);
-  }
-
-  if (pages.length) {
-    fs.writeFileSync(
-      __dirname + '/search-index.json',
-      JSON.stringify(pages, null, 2)
-    );
   }
 
   console.log('Indexed pages:', pages.length);
