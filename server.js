@@ -596,6 +596,93 @@ if (url.pathname === '/api/videos') {
   }
 
 }
+    // LATEST NEWS FEED API
+
+if (url.pathname === '/api/news/latest') {
+
+  const category =
+    url.searchParams.get('category') || 'top';
+
+  const categories = {
+    india: 'India',
+    world: 'World',
+    sports: 'Sports Cricket',
+    gaming: 'Gaming Esports',
+    tech: 'Technology',
+    business: 'Business India'
+  };
+
+  try {
+
+    const cheerio = require('cheerio');
+
+    let rssURL =
+      'https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en';
+
+    if (Object.hasOwn(categories, category)) {
+
+      rssURL =
+        'https://news.google.com/rss/search?q=' +
+        encodeURIComponent(
+          categories[category] + ' when:1d'
+        ) +
+        '&hl=en-IN&gl=IN&ceid=IN:en';
+
+    }
+
+    const response = await fetch(rssURL, {
+      signal: AbortSignal.timeout(15000)
+    });
+
+    if (!response.ok) {
+      throw new Error('News feed unavailable');
+    }
+
+    const xml = await response.text();
+
+    const $ = cheerio.load(xml, {
+      xmlMode: true
+    });
+
+    const news = [];
+
+    $('item').each((i, item) => {
+
+      const title = $(item).find('title').text();
+      const link = $(item).find('link').text();
+      const source = $(item).find('source').text();
+      const date = $(item).find('pubDate').text();
+
+      if (!title || !link) return;
+
+      if (!Number.isFinite(Date.parse(date))) return;
+
+      if (Date.now() - Date.parse(date) > 86400000) return;
+
+      news.push({
+        title,
+        url: link,
+        source,
+        date
+      });
+
+    });
+
+    news.sort((a, b) =>
+      new Date(b.date) - new Date(a.date)
+    );
+
+    return json(res, news.slice(0, 30));
+
+  } catch (error) {
+
+    return json(res, {
+      error: 'Latest news unavailable'
+    }, 502);
+
+  }
+
+}
 if (url.pathname === '/api/news') {
 
   const q = (url.searchParams.get('q') || '').trim();
