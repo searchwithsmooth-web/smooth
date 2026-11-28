@@ -285,12 +285,46 @@ function correctWord(word) {
 }
 
 function rank(words) {
-  if (!words.length) return [];
 
-  const phrase = words.join(' ');
+  words = [...new Set(words)];
+
+  if (!words.length || !index.length) return [];
+
   const total = index.length;
+  const phrase = words.join(' ');
+
+  const k1 = 1.5;
+  const b = 0.75;
+
+  const documents = index.map(site => {
+
+    const tokens = String(site.contentText || '')
+      .toLowerCase()
+      .match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+
+    const frequency = new Map();
+
+    for (const token of tokens) {
+      frequency.set(
+        token,
+        (frequency.get(token) || 0) + 1
+      );
+    }
+
+    return {
+      site,
+      frequency,
+      length: Math.max(tokens.length, 1)
+    };
+
+  });
+
+  const avgLength = documents.reduce(
+    (sum, doc) => sum + doc.length, 0
+  ) / total;
 
   const stats = words.map(word => {
+
     const df = index.filter(site =>
       site.titleWords.has(word) ||
       site.descriptionWords.has(word) ||
@@ -300,9 +334,104 @@ function rank(words) {
 
     return {
       word,
-      idf: Math.log(1 + (total - df + 0.5) / (df + 0.5))
+      idf: Math.log(
+        1 + (total - df + 0.5) / (df + 0.5)
+      )
     };
+
   });
+
+  const ranked = documents.map(doc => {
+
+    const site = doc.site;
+
+    let score = 0;
+    let matched = 0;
+
+    for (const { word, idf } of stats) {
+
+      const tf = doc.frequency.get(word) || 0;
+
+      let weight = 0;
+
+      if (site.titleWords.has(word)) weight += 12;
+
+      if (site.descriptionWords.has(word)) weight += 5;
+
+      if (site.urlWords.has(word)) weight += 4;
+
+      if (site.contentWords.has(word)) weight += 1;
+
+      if (tf > 0) {
+
+        weight += (tf * (k1 + 1)) /
+          (tf + k1 * (
+            1 - b + b * doc.length / avgLength
+          ));
+
+      }
+
+      if (weight > 0) {
+        matched++;
+        score += weight * idf;
+      }
+
+    }
+
+    const coverage = matched / words.length;
+
+    if (coverage < 0.6) return null;
+
+    if ((' ' + site.titleText + ' ')
+      .includes(' ' + phrase + ' ')) {
+      score += 35;
+    }
+
+    if ((' ' + site.descriptionText + ' ')
+      .includes(' ' + phrase + ' ')) {
+      score += 12;
+    }
+
+    if ((' ' + site.contentText + ' ')
+      .includes(' ' + phrase + ' ')) {
+      score += 2;
+    }
+
+    score *= coverage * coverage;
+
+    return {
+      title: site.title,
+      url: site.url,
+      description: site.description,
+      score: Number(score.toFixed(2))
+    };
+
+  })
+  .filter(Boolean)
+  .sort((a, b) => b.score - a.score);
+
+  const seen = new Set();
+
+  return ranked.filter(site => {
+
+    let key;
+
+    try {
+      const u = new URL(site.url);
+      u.hash = '';
+      key = u.href.replace(/\/$/, '');
+    } catch {
+      key = site.url;
+    }
+
+    if (seen.has(key)) return false;
+
+    seen.add(key);
+    return true;
+
+  }).slice(0, 50);
+
+}
 
   return index.map(site => {
     let score = 0;
