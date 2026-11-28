@@ -468,7 +468,9 @@ function suggestions(query) {
     )
     .slice(0, 8)
     .map(item => item.name);
-} {
+}
+
+function json(res, data, status = 200) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
