@@ -525,6 +525,72 @@ const server = http.createServer((req, res) => {
         search(url.searchParams.get('q') || '')
       );
     }
+    // NEWS SEARCH API
+
+if (url.pathname === '/api/news') {
+
+  const q = (url.searchParams.get('q') || '').trim();
+
+  if (!q) {
+    return json(res, []);
+  }
+
+  try {
+
+    const cheerio = require('cheerio');
+
+    const rssURL =
+      'https://news.google.com/rss/search?q=' +
+      encodeURIComponent(q) +
+      '&hl=en-IN&gl=IN&ceid=IN:en';
+
+    const response = await fetch(rssURL, {
+      signal: AbortSignal.timeout(15000)
+    });
+
+    if (!response.ok) {
+      throw new Error('News feed unavailable');
+    }
+
+    const xml = await response.text();
+
+    const $ = cheerio.load(xml, {
+      xmlMode: true
+    });
+
+    const news = [];
+
+    $('item').each((i, item) => {
+
+      if (news.length >= 30) return;
+
+      const title = $(item).find('title').text();
+      const link = $(item).find('link').text();
+      const source = $(item).find('source').text();
+      const date = $(item).find('pubDate').text();
+
+      if (!title || !link) return;
+
+      news.push({
+        title: title,
+        url: link,
+        source: source,
+        date: date
+      });
+
+    });
+
+    return json(res, news);
+
+  } catch (error) {
+
+    return json(res, {
+      error: 'News search unavailable'
+    }, 502);
+
+  }
+
+}
     if (url.pathname === '/api/images') {
       const q = (url.searchParams.get('q') || '')
         .trim().slice(0, 150);
