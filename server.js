@@ -5,7 +5,10 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const PORT = process.env.PORT || 8080;
-const INDEX_FILE = path.join(__dirname, 'search-index.json');
+const INDEX_FILE = path.join(
+  process.env.RAILWAY_VOLUME_MOUNT_PATH || __dirname,
+  'search-index.json'
+);
 const CRAWL_INTERVAL = 6 * 60 * 60 * 1000;
 
 let index = [];
