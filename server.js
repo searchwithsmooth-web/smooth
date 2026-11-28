@@ -616,12 +616,56 @@ if (url.pathname === '/robots.txt') {
     'Sitemap: https://www.smooth.linkpc.net/sitemap.xml\n'
   );
 }
-    if (url.pathname === '/api/search') {
-      return json(
-        res,
-        search(url.searchParams.get('q') || '')
-      );
+if (url.pathname === '/api/search') {
+  const q = (url.searchParams.get('q') || '')
+    .trim().slice(0, 200);
+
+  if (!q) return json(res, []);
+
+  const localResults = search(q);
+
+  if (localResults.length) {
+    return json(res, localResults);
+  }
+
+  try {
+    const apiURL = new URL(
+      'https://searxng-latest-gapv.onrender.com/search'
+    );
+
+    apiURL.searchParams.set('q', q);
+    apiURL.searchParams.set('format', 'json');
+    apiURL.searchParams.set('safesearch', '2');
+
+    const response = await fetch(apiURL, {
+      signal: AbortSignal.timeout(8000)
+    });
+
+    if (!response.ok) {
+      return json(res, []);
     }
+
+    const data = await response.json();
+
+    const results = (data.results || [])
+      .filter(item =>
+        /^https?:\/\//i.test(item.url || '')
+      )
+      .slice(0, 20)
+      .map(item => ({
+        title: item.title || '',
+        url: item.url,
+        description: item.content || '',
+        source: 'SearXNG'
+      }));
+
+    return json(res, results);
+
+  } catch (error) {
+    console.error('SearXNG search failed:', error.message);
+    return json(res, []);
+  }
+}
     // NEWS SEARCH API
 // VIDEO SEARCH API
 // SMOOTH ANSWER ENGINE V1
