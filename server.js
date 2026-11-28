@@ -719,7 +719,10 @@ if (url.pathname === '/api/videos') {
       q: q,
       type: 'video',
       maxResults: '20',
-      order: 'relevance',
+      order: ['relevance', 'date', 'viewCount', 'rating']
+  .includes(url.searchParams.get('sort'))
+  ? url.searchParams.get('sort')
+  : 'relevance',
       regionCode: 'IN',
       safeSearch: 'strict',
       key: apiKey
@@ -734,12 +737,52 @@ if (url.pathname === '/api/videos') {
     }
 
     const data = await response.json();
+const videoIds = (data.items || [])
+  .map(item => item.id?.videoId)
+  .filter(Boolean);
 
+const videoDetails = new Map();
+
+if (videoIds.length) {
+  const detailsURL = new URL(
+    'https://www.googleapis.com/youtube/v3/videos'
+  );
+
+  detailsURL.search = new URLSearchParams({
+    part: 'contentDetails,statistics',
+    id: videoIds.join(','),
+    key: apiKey
+  });
+
+  try {
+    const detailsResponse = await fetch(detailsURL, {
+      signal: AbortSignal.timeout(10000)
+    });
+
+    if (detailsResponse.ok) {
+      const details = await detailsResponse.json();
+
+      for (const item of details.items || []) {
+        videoDetails.set(item.id, item);
+      }
+    }
+  } catch (error) {
+    console.warn('Video details unavailable');
+  }
+}
     const videos = (data.items || [])
       .filter(item => item.id?.videoId)
       .map(item => ({
         title: item.snippet.title,
         channel: item.snippet.channelTitle,
+        duration: videoDetails.get(item.id.videoId)
+  ?.contentDetails?.duration || null,
+
+views: videoDetails.get(item.id.videoId)
+  ?.statistics?.viewCount || null,
+
+likes: videoDetails.get(item.id.videoId)
+  ?.statistics?.likeCount || null,
         thumbnail:
           item.snippet.thumbnails?.high?.url ||
           item.snippet.thumbnails?.default?.url,
