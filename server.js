@@ -770,7 +770,29 @@ const q = originalQ
       throw new Error('YouTube API unavailable');
     }
 
-    const data = await response.json();
+    let data = await response.json();
+
+if (!data.items?.length) {
+  const simplerQ = q
+    .replace(/\b(videos?|clips?)$/i, '')
+    .trim();
+
+  const fallbackQ = simplerQ && simplerQ !== q
+    ? simplerQ
+    : originalQ;
+
+  if (fallbackQ && fallbackQ !== q) {
+    apiURL.searchParams.set('q', fallbackQ);
+
+    const retry = await fetch(apiURL, {
+      signal: AbortSignal.timeout(10000)
+    });
+
+    if (retry.ok) {
+      data = await retry.json();
+    }
+  }
+}
 const videoIds = (data.items || [])
   .map(item => item.id?.videoId)
   .filter(Boolean);
