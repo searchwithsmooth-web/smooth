@@ -1643,6 +1643,48 @@ form.addEventListener('submit',async e=>{
   }
 
 },true);
+(() => {
+  const mic = document.getElementById('micBtn');
+  const Speech = window.SpeechRecognition ||
+                 window.webkitSpeechRecognition;
+
+  if (!mic) return;
+
+  mic.addEventListener('click', () => {
+    if (!Speech) {
+      alert('Voice Search is not supported in this browser.');
+      return;
+    }
+
+    const recognition = new Speech();
+
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+      mic.style.color = 'red';
+      mic.disabled = true;
+    };
+
+    recognition.onresult = (event) => {
+      document.getElementById('query').value =
+        event.results[0][0].transcript;
+
+      document.getElementById('searchForm').requestSubmit();
+    };
+
+    recognition.onerror = () => {
+      alert('Voice Search failed. Please try again.');
+    };
+
+    recognition.onend = () => {
+      mic.style.color = '';
+      mic.disabled = false;
+    };
+
+    recognition.start();
+  });
+})();
 </script>
 </body>
 </html>
