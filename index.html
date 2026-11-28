@@ -1,129 +1,598 @@
 
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SMOOTH</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
 <style>
 *{box-sizing:border-box}
-body{isolation:isolate;margin:0;background:#183e4c;color:white;font:16px Arial,sans-serif}
-.bg{position:fixed;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .65s;z-index:-2}
+
+body{
+  isolation:isolate;
+  margin:0;
+  background:#183e4c;
+  color:white;
+  font:16px Arial,sans-serif
+}
+
+.bg{
+  position:fixed;
+  inset:0;
+  background-size:cover;
+  background-position:center;
+  opacity:0;
+  transition:opacity .65s;
+  z-index:-2
+}
+
 .bg.on{opacity:1}
-body:before{content:'';position:fixed;inset:0;background:#0005;z-index:-1}
-main{min-height:100vh;display:grid;place-content:center;text-align:center;padding:20px}
-h1{font-size:clamp(48px,12vw,100px);letter-spacing:-5px;margin:0 0 25px;text-shadow:0 2px 8px #0008}
-form{display:flex;background:white;border-radius:40px;padding:8px;width:min(600px,90vw);box-shadow:0 4px 24px #0005}
-input{flex:1;min-width:0;border:0;padding:12px 18px;font-size:18px;border-radius:40px}
-button{border:0;border-radius:30px;padding:12px 20px;cursor:pointer}
-footer{position:fixed;bottom:15px;left:15px;right:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+body:before{
+  content:'';
+  position:fixed;
+  inset:0;
+  background:#0005;
+  z-index:-1
+}
+
+main{
+  min-height:100vh;
+  display:grid;
+  place-content:center;
+  text-align:center;
+  padding:20px
+}
+
+h1{
+  font-size:clamp(48px,12vw,100px);
+  letter-spacing:-5px;
+  margin:0 0 25px;
+  text-shadow:0 2px 8px #0008
+}
+
+.search-box{
+  position:relative;
+  width:min(600px,90vw);
+  margin:auto;
+  z-index:10
+}
+
+form{
+  display:flex;
+  background:white;
+  border-radius:40px;
+  padding:8px;
+  width:100%;
+  box-shadow:0 4px 24px #0005
+}
+
+input{
+  flex:1;
+  min-width:0;
+  border:0;
+  outline:none;
+  padding:12px 18px;
+  font-size:18px;
+  border-radius:40px;
+  color:#202124;
+  background:white
+}
+
+button{
+  border:0;
+  border-radius:30px;
+  padding:12px 20px;
+  cursor:pointer
+}
+
+form button:hover{
+  background:#dce8ff
+}
+
+#suggestions{
+  position:absolute;
+  top:calc(100% + 6px);
+  left:0;
+  right:0;
+  background:white;
+  color:#202124;
+  border-radius:20px;
+  box-shadow:0 8px 30px #0005;
+  overflow:hidden;
+  text-align:left;
+  max-height:350px;
+  overflow-y:auto
+}
+
+#suggestions[hidden]{
+  display:none
+}
+
+.suggestion{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  width:100%;
+  padding:13px 18px;
+  background:white;
+  color:#202124;
+  border:0;
+  border-radius:0;
+  text-align:left;
+  font-size:16px;
+  cursor:pointer
+}
+
+.suggestion:hover,
+.suggestion.active{
+  background:#eef3fa
+}
+
+.search-icon{
+  color:#70757a;
+  flex-shrink:0;
+  width:18px;
+  height:18px
+}
+
+.suggestion-text{
+  flex:1;
+  overflow-wrap:anywhere
+}
+
+footer{
+  position:fixed;
+  bottom:15px;
+  left:15px;
+  right:15px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap
+}
+
 a{color:white}
-#credit{background:#0009;padding:8px;border-radius:8px}
-#results{width:min(600px,90vw);text-align:left;margin:20px auto 60px}
-.result{background:#fff;color:#333;padding:18px;margin-bottom:12px;border-radius:15px}
-.result a{color:#1758c7;font-size:21px;text-decoration:none}
+
+#credit{
+  background:#0009;
+  padding:8px;
+  border-radius:8px
+}
+
+#results{
+  width:min(600px,90vw);
+  text-align:left;
+  margin:20px auto 60px
+}
+
+.result{
+  background:#fff;
+  color:#333;
+  padding:18px;
+  margin-bottom:12px;
+  border-radius:15px
+}
+
+.result a{
+  color:#1758c7;
+  font-size:21px;
+  text-decoration:none
+}
+
+.result a:hover{
+  text-decoration:underline
+}
+
 .result p{margin:8px 0}
-.result small{color:#26734d;overflow-wrap:anywhere}
-@media(prefers-reduced-motion:reduce){.bg{transition:none}}
+
+.result small{
+  color:#26734d;
+  overflow-wrap:anywhere
+}
+
+@media(max-width:480px){
+  input{font-size:16px;padding:12px}
+  form button{padding:12px 15px}
+  .suggestion{font-size:14px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .bg{transition:none}
+}
 </style>
+</head>
+
+<body>
 
 <div class="bg" id="a"></div>
 <div class="bg" id="b"></div>
 
 <main>
-<h1><span style="color:#4285f4">S</span><span style="color:#ea4335">M</span><span style="color:#fbbc05">O</span><span style="color:#4285f4">O</span><span style="color:#34a853">T</span><span style="color:#ea4335">H</span></h1>
+
+<h1>
+<span style="color:#4285f4">S</span><span style="color:#ea4335">M</span><span style="color:#fbbc05">O</span><span style="color:#4285f4">O</span><span style="color:#34a853">T</span><span style="color:#ea4335">H</span>
+</h1>
+
+<div class="search-box">
 
 <form id="searchForm">
-<input id="query" name="q" placeholder="Search the web" aria-label="Search the web" required>
-<button>Search</button>
+<input
+  id="query"
+  name="q"
+  placeholder="Search the web"
+  aria-label="Search the web"
+  autocomplete="off"
+  role="combobox"
+  aria-autocomplete="list"
+  aria-expanded="false"
+  aria-controls="suggestions"
+  required
+>
+<button type="submit">Search</button>
 </form>
 
+<div id="suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
+
+</div>
+
 <div id="results" aria-live="polite"></div>
+
 </main>
 
 <footer>
-<a id="credit" target="_blank" rel="noopener">Loading scenic photographs…</a>
+<a id="credit" target="_blank" rel="noopener">
+Loading scenic photographs…
+</a>
 </footer>
 
 <script>
+
 const form = document.getElementById('searchForm');
 const results = document.getElementById('results');
+const input = document.getElementById('query');
+const dropdown = document.getElementById('suggestions');
 
-form.addEventListener('submit', async function(e){
+let suggestionItems = [];
+let selectedIndex = -1;
+let suggestionTimer;
+let suggestionController;
+let searchController;
+let suggestionVersion = 0;
+
+// SMART SEARCH SUGGESTIONS
+
+function closeSuggestions(){
+  clearTimeout(suggestionTimer);
+
+  suggestionVersion++;
+
+  if(suggestionController){
+    suggestionController.abort();
+  }
+
+  dropdown.hidden = true;
+  dropdown.replaceChildren();
+
+  suggestionItems = [];
+  selectedIndex = -1;
+
+  input.setAttribute('aria-expanded','false');
+  input.removeAttribute('aria-activedescendant');
+}
+
+function chooseSuggestion(value){
+  input.value = value;
+  closeSuggestions();
+  form.requestSubmit();
+}
+
+function renderSuggestions(items){
+  dropdown.replaceChildren();
+
+  suggestionItems = items;
+  selectedIndex = -1;
+
+  input.removeAttribute('aria-activedescendant');
+
+  if(!items.length){
+    closeSuggestions();
+    return;
+  }
+
+  items.forEach((item,i)=>{
+    const row = document.createElement('div');
+
+    row.className = 'suggestion';
+    row.id = 'suggestion-' + i;
+    row.setAttribute('role','option');
+    row.setAttribute('aria-selected','false');
+
+    const icon = document.createElementNS(
+      'http://www.w3.org/2000/svg','svg'
+    );
+
+    icon.setAttribute('viewBox','0 0 24 24');
+    icon.setAttribute('class','search-icon');
+    icon.setAttribute('fill','none');
+    icon.setAttribute('stroke','currentColor');
+    icon.setAttribute('stroke-width','2');
+    icon.setAttribute('aria-hidden','true');
+
+    const circle = document.createElementNS(
+      'http://www.w3.org/2000/svg','circle'
+    );
+
+    circle.setAttribute('cx','10');
+    circle.setAttribute('cy','10');
+    circle.setAttribute('r','6');
+
+    const line = document.createElementNS(
+      'http://www.w3.org/2000/svg','path'
+    );
+
+    line.setAttribute('d','M14.5 14.5 L21 21');
+
+    icon.append(circle,line);
+
+    const text = document.createElement('span');
+    text.className = 'suggestion-text';
+    text.textContent = item;
+
+    row.append(icon,text);
+
+    row.addEventListener('mousedown',e=>{
+      e.preventDefault();
+    });
+
+    row.addEventListener('click',()=>{
+      chooseSuggestion(item);
+    });
+
+    dropdown.appendChild(row);
+  });
+
+  dropdown.hidden = false;
+  input.setAttribute('aria-expanded','true');
+}
+
+async function loadSuggestions(q,version){
+  if(version !== suggestionVersion) return;
+
+  suggestionController = new AbortController();
+
+  try{
+    const response = await fetch(
+      '/api/suggest?q=' + encodeURIComponent(q),
+      {signal:suggestionController.signal}
+    );
+
+    if(!response.ok) throw new Error();
+
+    const data = await response.json();
+
+    if(
+      version !== suggestionVersion ||
+      input.value.trim() !== q ||
+      document.activeElement !== input
+    ) return;
+
+    if(!Array.isArray(data)) return;
+
+    renderSuggestions(
+      data.filter(item=>typeof item === 'string').slice(0,8)
+    );
+
+  }catch(error){
+    if(
+      error.name !== 'AbortError' &&
+      version === suggestionVersion
+    ){
+      closeSuggestions();
+    }
+  }
+}
+
+function scheduleSuggestions(){
+  closeSuggestions();
+
+  const q = input.value.trim();
+
+  if(!q) return;
+
+  const version = suggestionVersion;
+
+  suggestionTimer = setTimeout(()=>{
+    loadSuggestions(q,version);
+  },250);
+}
+
+input.addEventListener('input',scheduleSuggestions);
+input.addEventListener('focus',scheduleSuggestions);
+
+input.addEventListener('blur',closeSuggestions);
+
+input.addEventListener('keydown',e=>{
+
+  if(e.key === 'Escape'){
+    closeSuggestions();
+    return;
+  }
+
+  if(dropdown.hidden || !suggestionItems.length) return;
+
+  if(e.key === 'ArrowDown'){
+    e.preventDefault();
+
+    selectedIndex =
+      (selectedIndex + 1) % suggestionItems.length;
+
+  }else if(e.key === 'ArrowUp'){
+    e.preventDefault();
+
+    selectedIndex = selectedIndex <= 0
+      ? suggestionItems.length - 1
+      : selectedIndex - 1;
+
+  }else if(e.key === 'Enter' && selectedIndex >= 0){
+    e.preventDefault();
+
+    chooseSuggestion(suggestionItems[selectedIndex]);
+    return;
+
+  }else{
+    return;
+  }
+
+  const rows = dropdown.querySelectorAll('.suggestion');
+
+  rows.forEach((row,i)=>{
+    const active = i === selectedIndex;
+
+    row.classList.toggle('active',active);
+    row.setAttribute('aria-selected',String(active));
+
+    if(active){
+      input.setAttribute('aria-activedescendant',row.id);
+      row.scrollIntoView({block:'nearest'});
+    }
+  });
+});
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.search-box')){
+    closeSuggestions();
+  }
+});
+
+// SMOOTH SEARCH ENGINE
+
+form.addEventListener('submit',async function(e){
+
   e.preventDefault();
 
-  const q = document.getElementById('query').value.trim();
+  const q = input.value.trim();
+
   if(!q) return;
+
+  closeSuggestions();
+
+  if(searchController){
+    searchController.abort();
+  }
+
+  const controller = new AbortController();
+  searchController = controller;
 
   results.textContent = 'Searching SMOOTH...';
 
   try{
-    const response = await fetch('/api/search?q=' + encodeURIComponent(q));
-    if(!response.ok) throw new Error('Search unavailable');
+    const response = await fetch(
+      '/api/search?q=' + encodeURIComponent(q),
+      {signal:controller.signal}
+    );
+
+    if(!response.ok){
+      throw new Error('Search unavailable');
+    }
 
     const data = await response.json();
+
+    if(controller !== searchController) return;
+
     results.replaceChildren();
 
     if(!data.length){
-      results.textContent = 'No results found in the SMOOTH index.';
+      results.textContent =
+        'No results found in the SMOOTH index.';
       return;
     }
 
     for(const site of data){
+
+      let safeURL;
+
+      try{
+        safeURL = new URL(site.url);
+
+        if(!['http:','https:'].includes(safeURL.protocol)){
+          continue;
+        }
+      }catch{
+        continue;
+      }
+
       const card = document.createElement('div');
       card.className = 'result';
 
       const link = document.createElement('a');
-      link.href = site.url;
+      link.href = safeURL.href;
       link.textContent = site.title;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
 
       const url = document.createElement('small');
-      url.textContent = site.url;
+      url.textContent = safeURL.href;
 
       const description = document.createElement('p');
-      description.textContent = site.description;
+      description.textContent = site.description || '';
 
-      card.append(link, document.createElement('br'), url, description);
+      card.append(
+        link,
+        document.createElement('br'),
+        url,
+        description
+      );
+
       results.appendChild(card);
     }
-  }catch{
-    results.textContent = 'SMOOTH search server is unavailable. Please try again.';
+
+  }catch(error){
+    if(
+      error.name !== 'AbortError' &&
+      controller === searchController
+    ){
+      results.textContent =
+        'SMOOTH search server is unavailable. Please try again.';
+    }
   }
 });
 
+// AUTOMATIC BACKGROUND PHOTOS
+
 const places=[
-'Kedarnath temple',
-'Golden Temple Amritsar',
-'Badrinath temple',
-'Konark Sun Temple',
-'Meenakshi temple Madurai',
-'Hampi Virupaksha temple',
-'Taj Mahal Agra',
-'Hawa Mahal Jaipur',
-'Mehrangarh Fort Jodhpur',
-'Pangong lake Ladakh',
-'Nubra valley Ladakh',
-'Gulmarg Kashmir',
-'Dal lake Srinagar',
-'Rohtang pass Himalayas',
-'Valley of Flowers Uttarakhand',
-'Munnar tea hills Kerala',
-'Athirappilly waterfall',
-'Jog Falls Karnataka',
-'Dudhsagar waterfall Goa',
-'Varkala cliff Kerala',
-  "Mumbai skyline at night",
-  "Marine Drive Mumbai night",
-  "Bangalore city night",
-  "Hyderabad HITEC City night",
-  "Delhi India Gate night",
-  "Kolkata Howrah Bridge night",
-  "Gurugram Cyber City night",
-  "Ahmedabad Riverfront night",
-  "Chennai city night",
-  "Noida skyline night"
+  'Kedarnath temple',
+  'Golden Temple Amritsar',
+  'Badrinath temple',
+  'Konark Sun Temple',
+  'Meenakshi temple Madurai',
+  'Hampi Virupaksha temple',
+  'Taj Mahal Agra',
+  'Hawa Mahal Jaipur',
+  'Mehrangarh Fort Jodhpur',
+  'Pangong lake Ladakh',
+  'Nubra valley Ladakh',
+  'Gulmarg Kashmir',
+  'Dal lake Srinagar',
+  'Rohtang pass Himalayas',
+  'Valley of Flowers Uttarakhand',
+  'Munnar tea hills Kerala',
+  'Athirappilly waterfall',
+  'Jog Falls Karnataka',
+  'Dudhsagar waterfall Goa',
+  'Varkala cliff Kerala',
+  'Mumbai skyline at night',
+  'Marine Drive Mumbai night',
+  'Bangalore city night',
+  'Hyderabad HITEC City night',
+  'Delhi India Gate night',
+  'Kolkata Howrah Bridge night',
+  'Gurugram Cyber City night',
+  'Ahmedabad Riverfront night',
+  'Chennai city night',
+  'Noida skyline night'
 ];
 
 for(let i=places.length-1;i>0;i--){
@@ -132,11 +601,15 @@ for(let i=places.length-1;i>0;i--){
 }
 
 let photos=[],index=-1,layer=0;
+
 const credit=document.querySelector('#credit');
 
 async function load(place){
   try{
-    let u=new URL('https://commons.wikimedia.org/w/api.php');
+    let u=new URL(
+      'https://commons.wikimedia.org/w/api.php'
+    );
+
     u.search=new URLSearchParams({
       action:'query',
       generator:'search',
@@ -150,17 +623,29 @@ async function load(place){
       origin:'*'
     });
 
-    let r=await fetch(u,{signal:AbortSignal.timeout(12000)});
+    let r=await fetch(u,{
+      signal:AbortSignal.timeout(12000)
+    });
+
     let data=await r.json();
 
-    let candidates=Object.values(data.query?.pages||{})
+    let candidates=Object.values(
+      data.query?.pages||{}
+    )
       .map(p=>p.imageinfo?.[0])
-      .filter(p=>p&&p.width>=1000&&p.width/p.height>1.25&&/image\/(jpeg|png)/.test(p.mime));
+      .filter(p=>
+        p &&
+        p.width>=1000 &&
+        p.width/p.height>1.25 &&
+        /image\/(jpeg|png)/.test(p.mime)
+      );
 
     for(let p of candidates.slice(0,4)){
       try{
         let im=new Image();
+
         im.src=p.thumburl||p.url;
+
         await im.decode();
 
         if(photos.some(x=>x.url===im.src))continue;
@@ -172,7 +657,9 @@ async function load(place){
         });
 
         if(index===-1)next();
+
         return;
+
       }catch{}
     }
   }catch{}
@@ -187,24 +674,38 @@ function next(){
   incoming=document.getElementById(layer?'a':'b'),
   outgoing=document.getElementById(layer?'b':'a');
 
-  incoming.style.backgroundImage='url('+JSON.stringify(p.url)+')';
+  incoming.style.backgroundImage=
+    'url('+JSON.stringify(p.url)+')';
+
   incoming.classList.add('on');
   outgoing.classList.remove('on');
 
   layer=1-layer;
 
-  credit.textContent=p.place+' · Wikimedia Commons · '+photos.length+'/20 loaded';
+  credit.textContent=
+    p.place+' · Wikimedia Commons · '+
+    photos.length+'/'+places.length+' loaded';
+
   credit.href=p.source;
 }
 
 setInterval(next,3000);
 
 (async()=>{
-  for(let i=0;i<places.length;i+=3)
-    await Promise.all(places.slice(i,i+3).map(load));
 
-  if(!photos.length)
-    credit.textContent='Photos unavailable — check internet access.';
+  for(let i=0;i<places.length;i+=3){
+    await Promise.all(
+      places.slice(i,i+3).map(load)
+    );
+  }
+
+  if(!photos.length){
+    credit.textContent=
+      'Photos unavailable — check internet access.';
+  }
+
 })();
+
 </script>
+</body>
 </html>
