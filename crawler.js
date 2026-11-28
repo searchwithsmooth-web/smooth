@@ -9,7 +9,10 @@ const MAX_PER_SITE = 500;
 const DELAY = 3000;
 const AGENT = 'SmoothSearchBot';
 
-const INDEX = path.join(__dirname, 'search-index.json');
+const INDEX = path.join(
+  process.env.RAILWAY_VOLUME_MOUNT_PATH || __dirname,
+  'search-index.json'
+);
 
 const seeds = [
   // Knowledge
