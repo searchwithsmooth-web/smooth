@@ -391,7 +391,7 @@ async function indexPage(url) {
       main.length ? main.text() :
       article.length ? article.text() :
       $('body').text()
-    ).slice(0, 15000);
+   ).slice(0, 8000);
 
     if (
       !noindex &&
@@ -403,7 +403,7 @@ async function indexPage(url) {
       pages.set(finalURL, {
         title,
         url: finalURL,
-        description: description || content.slice(0, 200),
+        description: (description || content).slice(0, 500),
         content
       });
 
