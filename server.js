@@ -590,7 +590,21 @@ const server = http.createServer(async (req, res) => {
       }, 405);
     }
 if (url.pathname === '/sitemap.xml') {
-  if (url.pathname === '/robots.txt') {
+// SITEMAP
+if (url.pathname === '/sitemap.xml') {
+  const sitemap = require('fs').readFileSync(
+    require('path').join(__dirname, 'sitemap.xml')
+  );
+
+  res.writeHead(200, {
+    'Content-Type': 'application/xml; charset=utf-8'
+  });
+
+  return res.end(sitemap);
+}
+
+// ROBOTS TXT
+if (url.pathname === '/robots.txt') {
   res.writeHead(200, {
     'Content-Type': 'text/plain; charset=utf-8'
   });
@@ -602,17 +616,6 @@ if (url.pathname === '/sitemap.xml') {
     'Sitemap: https://www.smooth.linkpc.net/sitemap.xml\n'
   );
 }
-  res.writeHead(200, {
-    'Content-Type': 'application/xml; charset=utf-8'
-  });
-
-  return res.end(
-    require('fs').readFileSync(
-      require('path').join(__dirname, 'sitemap.xml')
-    )
-  );
-}
-    if (url.pathname === '/api/search') {
       return json(
         res,
         search(url.searchParams.get('q') || '')
