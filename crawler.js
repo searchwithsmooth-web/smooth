@@ -14,33 +14,80 @@ const INDEX = path.join(
   'search-index.json'
 );
 
+
 const seeds = [
-    // Education and Science
+
+  // Education and Science
   'https://www.nasa.gov/',
   'https://www.isro.gov.in/',
   'https://ncert.nic.in/',
   'https://www.khanacademy.org/',
   'https://www.britannica.com/',
-  'https://xhaccess.com/search/x+videos',
+  'https://www.cbse.gov.in/',
+  'https://www.nta.ac.in/',
 
   // Technology and Programming
   'https://developer.mozilla.org/',
   'https://docs.python.org/3/',
+  'https://www.python.org/',
+  'https://nodejs.org/',
   'https://nodejs.org/en/learn',
   'https://www.freecodecamp.org/news/',
+  'https://github.com/',
+  'https://www.gadgets360.com/',
+  'https://www.91mobiles.com/',
+
+  // Android Apps
+  'https://www.apkpure.com/',
+  'https://www.apkmirror.com/',
+  'https://en.uptodown.com/android',
+  'https://f-droid.org/',
+  'https://play.google.com/store/apps',
+
+  // Software Downloads
+  'https://www.microsoft.com/',
+  'https://www.mozilla.org/',
+  'https://www.videolan.org/',
+  'https://www.libreoffice.org/',
+  'https://www.blender.org/',
+  'https://www.gimp.org/',
+  'https://obsproject.com/',
+  'https://www.7-zip.org/',
+  'https://www.audacityteam.org/',
+  'https://code.visualstudio.com/',
+
+  // PC Games
+  'https://store.steampowered.com/',
+  'https://store.epicgames.com/',
+  'https://www.minecraft.net/',
+  'https://ff.garena.com/',
+  'https://www.garena.com/',
+  'https://www.ea.com/',
+  'https://www.ubisoft.com/',
+
+  // Movies and Entertainment
+  'https://www.netflix.com/',
+  'https://www.primevideo.com/',
+  'https://www.hotstar.com/',
+  'https://www.sonyliv.com/',
+  'https://www.zee5.com/',
+  'https://www.imdb.com/',
+  'https://www.justwatch.com/in',
+
+  // Books and PDF
+  'https://www.gutenberg.org/',
+  'https://openstax.org/',
+  'https://www.gutenberg.org/ebooks/',
 
   // Hindi Knowledge
+  'https://hi.wikipedia.org/',
   'https://hi.wikipedia.org/wiki/भारत',
   'https://hi.wikipedia.org/wiki/विज्ञान',
   'https://hi.wikipedia.org/wiki/कंप्यूटर',
   'https://hi.wikipedia.org/wiki/कृत्रिम_बुद्धिमत्ता',
   'https://hi.wikipedia.org/wiki/गणित',
 
-  // Indian Government
-  'https://www.india.gov.in/',
-  'https://www.mygov.in/',
-  'https://pib.gov.in/',
-  // Knowledge
+  // General Knowledge
   'https://en.wikipedia.org/wiki/India',
   'https://en.wikipedia.org/wiki/Cricket',
   'https://en.wikipedia.org/wiki/Indian_Premier_League',
@@ -49,47 +96,28 @@ const seeds = [
   'https://en.wikipedia.org/wiki/Bollywood',
   'https://en.wikipedia.org/wiki/YouTube',
   'https://en.wikipedia.org/wiki/Artificial_intelligence',
-  'https://hi.wikipedia.org/',
 
-  // Cricket and sports
+  // Cricket and Sports
   'https://www.bcci.tv/',
   'https://www.iplt20.com/',
   'https://www.icc-cricket.com/',
   'https://www.espncricinfo.com/',
 
-  // Gaming
-  'https://ff.garena.com/',
-  'https://www.garena.com/',
-  'https://www.minecraft.net/',
-
-  // Education
-  'https://ncert.nic.in/',
-  'https://www.cbse.gov.in/',
-  'https://www.nta.ac.in/',
-  'https://www.khanacademy.org/',
-
-  // Government
+  // Indian Government
   'https://www.india.gov.in/',
   'https://www.mygov.in/',
   'https://www.myscheme.gov.in/',
   'https://upsc.gov.in/',
   'https://ssc.gov.in/',
-  'https://www.pib.gov.in/',
-
-  // Science and technology
-  'https://www.isro.gov.in/',
-  'https://www.nasa.gov/',
-  'https://www.python.org/',
-  'https://nodejs.org/',
-  'https://developer.mozilla.org/',
-  'https://www.gadgets360.com/',
-  'https://www.91mobiles.com/',
+  'https://pib.gov.in/',
 
   // News
   'https://www.ndtv.com/',
   'https://indianexpress.com/',
   'https://www.thehindu.com/'
+
 ];
+
 
 const allowed = new Set(
   seeds.map(url => new URL(url).origin)
