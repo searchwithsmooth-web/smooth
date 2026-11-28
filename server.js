@@ -235,56 +235,83 @@ function rank(words) {
   if (!words.length) return [];
 
   const phrase = words.join(' ');
+  const total = index.length;
+
+  const stats = words.map(word => {
+    const df = index.filter(site =>
+      site.titleWords.has(word) ||
+      site.descriptionWords.has(word) ||
+      site.contentWords.has(word) ||
+      site.urlWords.has(word)
+    ).length;
+
+    return {
+      word,
+      idf: Math.log(1 + (total - df + 0.5) / (df + 0.5))
+    };
+  });
 
   return index.map(site => {
     let score = 0;
+    let matched = 0;
+    let strongMatches = 0;
 
-    for (const word of words) {
-      let matched = false;
+    for (const { word, idf } of stats) {
+      let weight = 0;
 
       if (site.titleWords.has(word)) {
-        score += 30;
-        matched = true;
+        weight += 12;
+        strongMatches++;
       }
 
       if (site.descriptionWords.has(word)) {
-        score += 15;
-        matched = true;
-      }
-
-      if (site.contentWords.has(word)) {
-        score += 4;
-        matched = true;
+        weight += 5;
       }
 
       if (site.urlWords.has(word)) {
-        score += 3;
-        matched = true;
+        weight += 4;
       }
 
-      if (!matched) return null;
+      if (site.contentWords.has(word)) {
+        weight += 1;
+      }
+
+      if (weight > 0) {
+        matched++;
+        score += weight * idf;
+      }
     }
+
+    const coverage = matched / words.length;
+
+    if (coverage < 0.6) return null;
 
     if (
       (' ' + site.titleText + ' ')
         .includes(' ' + phrase + ' ')
-    ) score += 60;
+    ) score += 35;
 
     if (
       (' ' + site.descriptionText + ' ')
         .includes(' ' + phrase + ' ')
-    ) score += 30;
+    ) score += 12;
 
     if (
       (' ' + site.contentText + ' ')
         .includes(' ' + phrase + ' ')
-    ) score += 10;
+    ) score += 2;
+
+    score *= coverage * coverage;
+
+    if (strongMatches === 0) {
+      score *= 0.5;
+    }
 
     return {
       title: site.title,
       url: site.url,
       description: site.description,
-      score
+      score: Number(score.toFixed(2))
     };
   })
     .filter(Boolean)
