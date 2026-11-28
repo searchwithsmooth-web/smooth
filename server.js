@@ -506,7 +506,7 @@ function runCrawler() {
   });
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(
       req.url,
