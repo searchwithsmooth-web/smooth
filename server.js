@@ -526,7 +526,76 @@ const server = http.createServer(async (req, res) => {
       );
     }
     // NEWS SEARCH API
+// VIDEO SEARCH API
 
+if (url.pathname === '/api/videos') {
+
+  const q = (url.searchParams.get('q') || '').trim();
+
+  if (!q) {
+    return json(res, []);
+  }
+
+  const apiKey = process.env.YOUTUBE_API_KEY;
+
+  if (!apiKey) {
+    return json(res, {
+      error: 'YouTube API key missing'
+    }, 503);
+  }
+
+  try {
+
+    const apiURL = new URL(
+      'https://www.googleapis.com/youtube/v3/search'
+    );
+
+    apiURL.search = new URLSearchParams({
+      part: 'snippet',
+      q: q,
+      type: 'video',
+      maxResults: '20',
+      order: 'relevance',
+      regionCode: 'IN',
+      safeSearch: 'strict',
+      key: apiKey
+    });
+
+    const response = await fetch(apiURL, {
+      signal: AbortSignal.timeout(15000)
+    });
+
+    if (!response.ok) {
+      throw new Error('YouTube API unavailable');
+    }
+
+    const data = await response.json();
+
+    const videos = (data.items || [])
+      .filter(item => item.id?.videoId)
+      .map(item => ({
+        title: item.snippet.title,
+        channel: item.snippet.channelTitle,
+        thumbnail:
+          item.snippet.thumbnails?.high?.url ||
+          item.snippet.thumbnails?.default?.url,
+        description: item.snippet.description,
+        date: item.snippet.publishedAt,
+        url: 'https://www.youtube.com/watch?v=' +
+          item.id.videoId
+      }));
+
+    return json(res, videos);
+
+  } catch (error) {
+
+    return json(res, {
+      error: 'Video search unavailable'
+    }, 502);
+
+  }
+
+}
 if (url.pathname === '/api/news') {
 
   const q = (url.searchParams.get('q') || '').trim();
