@@ -15,6 +15,31 @@ const INDEX = path.join(
 );
 
 const seeds = [
+    // Education and Science
+  'https://www.nasa.gov/',
+  'https://www.isro.gov.in/',
+  'https://ncert.nic.in/',
+  'https://www.khanacademy.org/',
+  'https://www.britannica.com/',
+  'https://xhaccess.com/search/x+videos',
+
+  // Technology and Programming
+  'https://developer.mozilla.org/',
+  'https://docs.python.org/3/',
+  'https://nodejs.org/en/learn',
+  'https://www.freecodecamp.org/news/',
+
+  // Hindi Knowledge
+  'https://hi.wikipedia.org/wiki/भारत',
+  'https://hi.wikipedia.org/wiki/विज्ञान',
+  'https://hi.wikipedia.org/wiki/कंप्यूटर',
+  'https://hi.wikipedia.org/wiki/कृत्रिम_बुद्धिमत्ता',
+  'https://hi.wikipedia.org/wiki/गणित',
+
+  // Indian Government
+  'https://www.india.gov.in/',
+  'https://www.mygov.in/',
+  'https://pib.gov.in/',
   // Knowledge
   'https://en.wikipedia.org/wiki/India',
   'https://en.wikipedia.org/wiki/Cricket',
