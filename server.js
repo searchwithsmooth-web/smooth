@@ -527,7 +527,100 @@ const server = http.createServer(async (req, res) => {
     }
     // NEWS SEARCH API
 // VIDEO SEARCH API
+// SMOOTH ANSWER ENGINE V1
 
+if (url.pathname === '/api/answer') {
+
+  const q = (url.searchParams.get('q') || '').trim();
+
+  if (!q || q.length > 300) {
+    return json(res, {
+      answer: '',
+      sources: []
+    });
+  }
+
+  try {
+
+    const searchURL =
+      'http://127.0.0.1:' +
+      (process.env.PORT || 3000) +
+      '/api/search?q=' +
+      encodeURIComponent(q);
+
+    const response = await fetch(searchURL, {
+      signal: AbortSignal.timeout(10000)
+    });
+
+    if (!response.ok) {
+      throw new Error('Search unavailable');
+    }
+
+    const data = await response.json();
+
+    const sources = data
+      .filter(item => item.description && item.url)
+      .slice(0, 5)
+      .map(item => ({
+        title: item.title,
+        url: item.url,
+        description: item.description
+      }));
+
+    if (!sources.length) {
+
+      return json(res, {
+        answer: 'No relevant information found in the SMOOTH index.',
+        sources: []
+      });
+
+    }
+
+    const keywords = q.toLowerCase()
+      .split(/\s+/)
+      .filter(word => word.length > 2);
+
+    const sentences = sources.flatMap((item, i) =>
+      item.description
+        .split(/(?<=[.!?।])\s+/)
+        .filter(sentence => sentence.length > 30)
+        .map(sentence => ({
+          text: sentence,
+          source: i + 1,
+          score: keywords.filter(word =>
+            sentence.toLowerCase().includes(word)
+          ).length
+        }))
+    );
+
+    sentences.sort((a, b) => b.score - a.score);
+
+    const selected = sentences
+      .filter(item => item.score > 0)
+      .slice(0, 3);
+
+    const answer = selected.length
+      ? selected.map(item =>
+          item.text + ' [' + item.source + ']'
+        ).join('\n\n')
+      : 'Not enough relevant information to answer this question.';
+
+    return json(res, {
+      query: q,
+      answer,
+      sources,
+      engine: 'SMOOTH Answer Engine V1'
+    });
+
+  } catch (error) {
+
+    return json(res, {
+      error: 'Answer Engine unavailable'
+    }, 502);
+
+  }
+
+}
 if (url.pathname === '/api/videos') {
 
   const q = (url.searchParams.get('q') || '').trim();
