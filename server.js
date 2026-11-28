@@ -525,7 +525,68 @@ const server = http.createServer((req, res) => {
         search(url.searchParams.get('q') || '')
       );
     }
+    if (url.pathname === '/api/images') {
+      const q = (url.searchParams.get('q') || '')
+        .trim().slice(0, 150);
 
+      if (!q) return json(res, []);
+
+      const api = new URL(
+        'https://commons.wikimedia.org/w/api.php'
+      );
+
+      api.search = new URLSearchParams({
+        action: 'query',
+        generator: 'search',
+        gsrsearch: q + ' filetype:bitmap',
+        gsrnamespace: '6',
+        gsrlimit: '30',
+        prop: 'imageinfo',
+        iiprop: 'url|size|mime',
+        iiurlwidth: '400',
+        format: 'json'
+      });
+
+      fetch(api, {
+        headers: {
+          'User-Agent': 'SMOOTH-ImageSearch/1.0'
+        },
+        signal: AbortSignal.timeout(15000)
+      })
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Image API unavailable');
+        }
+        return response.json();
+      })
+      .then(data => {
+        const images = Object.values(
+          data.query?.pages || {}
+        )
+        .filter(page => page.imageinfo?.[0])
+        .map(page => {
+          const img = page.imageinfo[0];
+
+          return {
+            title: page.title.replace(/^File:/, ''),
+            thumbnail: img.thumburl || img.url,
+            url: img.url,
+            source: img.descriptionurl,
+            width: img.width,
+            height: img.height
+          };
+        });
+
+        json(res, images);
+      })
+      .catch(() => {
+        json(res, {
+          error: 'Image search unavailable'
+        }, 502);
+      });
+
+      return;
+    }
     if (url.pathname === '/api/suggest') {
       return json(
         res,
