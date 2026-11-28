@@ -720,8 +720,16 @@ if (url.pathname === '/api/answer') {
 }
 if (url.pathname === '/api/videos') {
 
-  const q = (url.searchParams.get('q') || '').trim();
+const originalQ = (url.searchParams.get('q') || '').trim();
 
+const q = originalQ
+  .replace(/\b(vdo|vidio|vedio|vids)\b/gi, 'video')
+  .replace(/\b(free fier|freefire)\b/gi, 'Free Fire')
+  .replace(/\b(dikhao|dikhaao|dikhaiye|dikha do)\b/gi, '')
+  .replace(/दिखाओ|दिखाइए|दिखा दो/g, '')
+  .replace(/वीडियो/g, 'video')
+  .replace(/\s+/g, ' ')
+  .trim() || originalQ;
   if (!q) {
     return json(res, []);
   }
