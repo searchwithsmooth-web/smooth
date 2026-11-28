@@ -265,7 +265,25 @@ a{color:white}
   </button>
 
 </div>
-<div id="results" aria-live="polite"></div>
+<div id="videoFilters" style="display:none; margin:15px 0;">
+  <label for="videoSort">Sort by:</label>
+
+  <select id="videoSort" style="
+    background:#202124;
+    color:white;
+    border:1px solid #555;
+    border-radius:20px;
+    padding:8px 16px;
+    margin-left:8px;
+    cursor:pointer;
+  ">
+    <option value="relevance">Relevance</option>
+    <option value="date">Latest</option>
+    <option value="viewCount">Most Viewed</option>
+    <option value="rating">Top Rated</option>
+  </select>
+</div>
+  <div id="results" aria-live="polite"></div>
 
 </main>
 
@@ -281,7 +299,12 @@ const form = document.getElementById('searchForm');
 const results = document.getElementById('results');
 const input = document.getElementById('query');
 const dropdown = document.getElementById('suggestions');
-
+document.getElementById('videoSort')
+  .addEventListener('change', () => {
+    if (input.value.trim()) {
+      form.requestSubmit();
+    }
+  });
 let suggestionItems = [];
 let selectedIndex = -1;
 let suggestionTimer;
@@ -595,7 +618,8 @@ const imagesTab = document.getElementById('imagesTab');
 
 function changeMode(mode){
   searchMode = mode;
-
+document.getElementById('videoFilters').style.display =
+  mode === 'videos' ? 'block' : 'none';
   allTab.style.background =
     mode === 'all' ? '#4285f4' : 'white';
 
@@ -989,7 +1013,8 @@ form.addEventListener('submit',async e=>{
 const videosTab = document.getElementById('videosTab');
 
 function updateVideoTab(){
-
+document.getElementById('videoFilters').style.display =
+  searchMode === 'videos' ? 'block' : 'none';
   videosTab.style.background =
     searchMode === 'videos' ? '#4285f4' : 'white';
 
@@ -1029,13 +1054,16 @@ form.addEventListener('submit',async e=>{
 
   const controller = new AbortController();
   searchController = controller;
-
+document.getElementById('videoFilters').style.display = 'block';
   results.textContent = 'Searching videos...';
 
   try{
 
     const response = await fetch(
-      '/api/videos?q=' + encodeURIComponent(q),
+      '/api/videos?q=' + encodeURIComponent(q) +
+'&sort=' + encodeURIComponent(
+  document.getElementById('videoSort')?.value || 'relevance'
+),
       {signal:controller.signal}
     );
 
