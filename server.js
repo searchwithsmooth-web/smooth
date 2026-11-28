@@ -402,20 +402,73 @@ function suggestions(query) {
 
   if (!q) return [];
 
-  const matches = new Set();
+  const popular = [
+    'Free Fire',
+    'Free Fire MAX',
+    'Free Fire India',
+    'Free Fire tournament',
+    'Free Fire esports',
+    'Cricket',
+    'Cricket live score',
+    'IPL',
+    'Indian Cricket Team',
+    'YouTube',
+    'Instagram',
+    'India',
+    'CBSE',
+    'NCERT',
+    'Artificial Intelligence',
+    'Gaming',
+    'Technology'
+  ];
 
-  for (const site of index) {
-    if (site.titleText.includes(q)) {
-      matches.add(site.title);
+  const candidates = new Map();
+
+  function add(value, bonus = 0) {
+    const name = String(value || '').trim();
+    const text = normalize(name);
+
+    if (!text || name.length > 100) return;
+
+    let score = 0;
+
+    if (text === q) {
+      score = 150;
+    } else if (text.startsWith(q)) {
+      score = 100;
+    } else if (text.includes(' ' + q)) {
+      score = 60;
+    } else if (text.includes(q)) {
+      score = 30;
     }
 
-    if (matches.size >= 8) break;
+    if (!score) return;
+
+    score += bonus;
+
+    const old = candidates.get(text);
+
+    if (!old || score > old.score) {
+      candidates.set(text, { name, score });
+    }
   }
 
-  return [...matches];
-}
+  for (const item of popular) {
+    add(item, 20);
+  }
 
-function json(res, data, status = 200) {
+  for (const site of index) {
+    add(site.title);
+  }
+
+  return [...candidates.values()]
+    .sort((a, b) =>
+      b.score - a.score ||
+      a.name.length - b.name.length
+    )
+    .slice(0, 8)
+    .map(item => item.name);
+} {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
