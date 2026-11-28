@@ -589,7 +589,29 @@ const server = http.createServer(async (req, res) => {
         error: 'Method not allowed'
       }, 405);
     }
+if (url.pathname === '/sitemap.xml') {
+  if (url.pathname === '/robots.txt') {
+  res.writeHead(200, {
+    'Content-Type': 'text/plain; charset=utf-8'
+  });
 
+  return res.end(
+    'User-agent: *\n' +
+    'Allow: /\n' +
+    'Disallow: /api/\n' +
+    'Sitemap: https://www.smooth.linkpc.net/sitemap.xml\n'
+  );
+}
+  res.writeHead(200, {
+    'Content-Type': 'application/xml; charset=utf-8'
+  });
+
+  return res.end(
+    require('fs').readFileSync(
+      require('path').join(__dirname, 'sitemap.xml')
+    )
+  );
+}
     if (url.pathname === '/api/search') {
       return json(
         res,
