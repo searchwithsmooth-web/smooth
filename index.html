@@ -259,6 +259,11 @@ a{color:white}
     Videos
   </button>
 
+  <button type="button" id="aiTab"
+    style="background:white;color:#333">
+    ✦ AI Search
+  </button>
+
 </div>
 <div id="results" aria-live="polite"></div>
 
@@ -1365,6 +1370,165 @@ setInterval(()=>{
   }
 
 },300000);
+  // SMOOTH ANSWER ENGINE FRONTEND
+
+const aiTab = document.getElementById('aiTab');
+
+function updateAiTab(){
+
+  aiTab.style.background =
+    searchMode === 'ai' ? '#4285f4' : 'white';
+
+  aiTab.style.color =
+    searchMode === 'ai' ? 'white' : '#333';
+
+}
+
+aiTab.addEventListener('click',()=>{
+
+  latestNewsActive = false;
+
+  if(searchController){
+    searchController.abort();
+  }
+
+  results.replaceChildren();
+
+  changeMode('ai');
+  updateNewsTab();
+  updateVideoTab();
+  updateAiTab();
+
+});
+
+[allTab,imagesTab,newsTab,videosTab].forEach(tab=>{
+
+  tab.addEventListener('click',updateAiTab);
+
+});
+
+form.addEventListener('submit',async e=>{
+
+  if(searchMode !== 'ai') return;
+
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  const q = input.value.trim();
+
+  if(!q) return;
+
+  closeSuggestions();
+
+  if(searchController){
+    searchController.abort();
+  }
+
+  const controller = new AbortController();
+  searchController = controller;
+
+  results.textContent = 'Finding your answer...';
+
+  try{
+
+    const response = await fetch(
+      '/api/answer?q=' + encodeURIComponent(q),
+      {signal:controller.signal}
+    );
+
+    if(!response.ok) throw new Error();
+
+    const data = await response.json();
+
+    if(controller !== searchController ||
+       searchMode !== 'ai') return;
+
+    results.replaceChildren();
+
+    const card = document.createElement('div');
+    card.className = 'result';
+
+    const heading = document.createElement('h2');
+
+    heading.textContent = '✦ SMOOTH Answer Engine';
+    heading.style.color = '#4285f4';
+
+    const answer = document.createElement('p');
+
+    answer.textContent =
+      data.answer || 'No answer available.';
+
+    answer.style.cssText = `
+      font-size:17px;
+      line-height:1.8;
+      white-space:pre-wrap;
+    `;
+
+    card.append(heading,answer);
+
+    const sourcesHeading = document.createElement('h3');
+    sourcesHeading.textContent = 'Sources';
+
+    card.appendChild(sourcesHeading);
+
+    (data.sources || []).forEach((item,i)=>{
+
+      let safeURL;
+
+      try{
+
+        safeURL = new URL(item.url);
+
+        if(!['http:','https:'].includes(
+          safeURL.protocol
+        )) return;
+
+      }catch{
+        return;
+      }
+
+      const link = document.createElement('a');
+
+      link.href = safeURL.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+
+      link.textContent =
+        '[' + (i+1) + '] ' + item.title;
+
+      link.style.cssText = `
+        display:block;
+        font-size:15px;
+        margin-bottom:10px;
+        overflow-wrap:anywhere;
+      `;
+
+      card.appendChild(link);
+
+    });
+
+    const note = document.createElement('small');
+
+    note.textContent =
+      'Extracted from the SMOOTH search index.';
+
+    card.appendChild(note);
+
+    results.appendChild(card);
+
+  }catch(error){
+
+    if(error.name !== 'AbortError' &&
+       controller === searchController){
+
+      results.textContent =
+        'Answer Engine unavailable. Please try again.';
+
+    }
+
+  }
+
+},true);
 </script>
 </body>
 </html>
