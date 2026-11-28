@@ -244,6 +244,10 @@ a{color:white}
   </button>
 
   <button type="button" id="imagesTab"
+    <button type="button" id="newsTab"
+  style="background:white;color:#333">
+  News
+</button>
     style="background:white;color:#333">
     Images
   </button>
@@ -852,7 +856,121 @@ setInterval(next,3000);
   }
 
 })();
+// NEWS SEARCH FRONTEND
 
+const newsTab = document.getElementById('newsTab');
+
+function updateNewsTab(){
+  newsTab.style.background =
+    searchMode === 'news' ? '#4285f4' : 'white';
+
+  newsTab.style.color =
+    searchMode === 'news' ? 'white' : '#333';
+}
+
+newsTab.addEventListener('click',()=>{
+  changeMode('news');
+  updateNewsTab();
+});
+
+allTab.addEventListener('click',updateNewsTab);
+imagesTab.addEventListener('click',updateNewsTab);
+
+form.addEventListener('submit',async e=>{
+
+  if(searchMode !== 'news') return;
+
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  const q = input.value.trim();
+
+  if(!q) return;
+
+  closeSuggestions();
+
+  if(searchController){
+    searchController.abort();
+  }
+
+  const controller = new AbortController();
+  searchController = controller;
+
+  results.textContent = 'Searching news...';
+
+  try{
+
+    const response = await fetch(
+      '/api/news?q=' + encodeURIComponent(q),
+      {signal:controller.signal}
+    );
+
+    if(!response.ok) throw new Error();
+
+    const data = await response.json();
+
+    if(controller !== searchController) return;
+
+    results.replaceChildren();
+
+    if(!data.length){
+      results.textContent = 'No news found.';
+      return;
+    }
+
+    for(const item of data){
+
+      let safeURL;
+
+      try{
+        safeURL = new URL(item.url);
+
+        if(!['http:','https:'].includes(
+          safeURL.protocol
+        )) continue;
+
+      }catch{
+        continue;
+      }
+
+      const card = document.createElement('div');
+      card.className = 'result';
+
+      const headline = document.createElement('a');
+      headline.href = safeURL.href;
+      headline.textContent = item.title;
+      headline.target = '_blank';
+      headline.rel = 'noopener noreferrer';
+
+      const source = document.createElement('p');
+      source.textContent = item.source;
+
+      const date = document.createElement('small');
+
+      date.textContent = new Date(
+        item.date
+      ).toLocaleString('en-IN',{
+        timeZone:'Asia/Kolkata'
+      });
+
+      card.append(headline,source,date);
+      results.appendChild(card);
+
+    }
+
+  }catch(error){
+
+    if(error.name !== 'AbortError' &&
+       controller === searchController){
+
+      results.textContent =
+        'News search unavailable.';
+
+    }
+
+  }
+
+},true);
 </script>
 </body>
 </html>
