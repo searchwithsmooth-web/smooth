@@ -1,11 +1,17 @@
-
 {
   "name": "smooth-search",
-  "version": "1.0.0",
+  "version": "7.0.0",
   "private": true,
   "description": "SMOOTH Independent Search Engine",
   "main": "server.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "robots-parser": "^3.0.1",
+    "cheerio": "^1.0.0"
   }
 }
