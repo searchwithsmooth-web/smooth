@@ -1148,6 +1148,223 @@ form.addEventListener('submit',async e=>{
   }
 
 },true);
+  // AUTOMATIC LATEST NEWS
+
+let latestCategory = 'top';
+let latestNewsActive = false;
+
+const newsCategories = {
+  top: 'Top Stories',
+  india: 'India',
+  world: 'World',
+  sports: 'Sports',
+  gaming: 'Gaming',
+  tech: 'Tech',
+  business: 'Business'
+};
+
+async function loadLatestNews(){
+
+  if(searchMode !== 'news') return;
+
+  latestNewsActive = true;
+
+  closeSuggestions();
+
+  if(searchController){
+    searchController.abort();
+  }
+
+  const controller = new AbortController();
+  searchController = controller;
+
+  results.textContent = 'Loading latest news...';
+
+  try{
+
+    const response = await fetch(
+      '/api/news/latest?category=' +
+      encodeURIComponent(latestCategory),
+      {signal:controller.signal}
+    );
+
+    if(!response.ok) throw new Error();
+
+    const data = await response.json();
+
+    if(controller !== searchController ||
+       searchMode !== 'news') return;
+
+    results.replaceChildren();
+
+    const heading = document.createElement('h2');
+
+    heading.textContent = "Today's Top Headlines";
+    heading.style.textAlign = 'center';
+
+    results.appendChild(heading);
+
+    const categories = document.createElement('div');
+
+    categories.style.cssText = `
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:8px;
+      margin-bottom:20px;
+    `;
+
+    for(const [key,name] of Object.entries(newsCategories)){
+
+      const btn = document.createElement('button');
+
+      btn.textContent = name;
+
+      btn.style.background =
+        latestCategory === key ? '#4285f4' : 'white';
+
+      btn.style.color =
+        latestCategory === key ? 'white' : '#333';
+
+      btn.addEventListener('click',()=>{
+
+        latestCategory = key;
+        loadLatestNews();
+
+      });
+
+      categories.appendChild(btn);
+
+    }
+
+    results.appendChild(categories);
+
+    const updated = document.createElement('p');
+
+    updated.style.cssText = `
+      font-size:12px;
+      text-align:center;
+      margin-bottom:15px;
+    `;
+
+    updated.textContent =
+      'Last updated: ' +
+      new Date().toLocaleTimeString('en-IN');
+
+    results.appendChild(updated);
+
+    if(!data.length){
+
+      results.append('No recent news available.');
+      return;
+
+    }
+
+    for(const item of data){
+
+      let safeURL;
+
+      try{
+
+        safeURL = new URL(item.url);
+
+        if(!['https:','http:'].includes(
+          safeURL.protocol
+        )) continue;
+
+      }catch{
+        continue;
+      }
+
+      const card = document.createElement('div');
+
+      card.className = 'result';
+
+      const title = document.createElement('a');
+
+      title.href = safeURL.href;
+      title.textContent = item.title;
+      title.target = '_blank';
+      title.rel = 'noopener noreferrer';
+
+      const source = document.createElement('p');
+
+      source.textContent = item.source;
+
+      const date = document.createElement('small');
+
+      date.textContent = new Date(
+        item.date
+      ).toLocaleString('en-IN',{
+        timeZone:'Asia/Kolkata'
+      });
+
+      card.append(title,source,date);
+
+      results.appendChild(card);
+
+    }
+
+  }catch(error){
+
+    if(error.name !== 'AbortError' &&
+       controller === searchController){
+
+      results.textContent =
+        'Latest news unavailable. Please try again.';
+
+    }
+
+  }
+
+}
+
+newsTab.addEventListener('click',()=>{
+
+  if(!input.value.trim()){
+
+    latestCategory = 'top';
+    loadLatestNews();
+
+  }
+
+});
+
+form.addEventListener('submit',()=>{
+
+  latestNewsActive = false;
+
+},true);
+
+[allTab,imagesTab,videosTab].forEach(tab=>{
+
+  tab.addEventListener('click',()=>{
+
+    if(latestNewsActive && searchController){
+      searchController.abort();
+    }
+
+    latestNewsActive = false;
+
+    if(!input.value.trim()){
+      results.replaceChildren();
+    }
+
+  });
+
+});
+
+setInterval(()=>{
+
+  if(searchMode === 'news' &&
+     latestNewsActive &&
+     !document.hidden){
+
+    loadLatestNews();
+
+  }
+
+},300000);
 </script>
 </body>
 </html>
