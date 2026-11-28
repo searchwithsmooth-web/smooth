@@ -14,6 +14,56 @@ let indexTime = -1;
 let crawlerRunning = false;
 
 const websites = [
+    {
+    title: 'Garena Free Fire',
+    url: 'https://ff.garena.com/',
+    description: 'Free Fire MAX battle royale gaming official website'
+  },
+  {
+    title: 'BCCI - Indian Cricket',
+    url: 'https://www.bcci.tv/',
+    description: 'Indian cricket team matches scores and news'
+  },
+  {
+    title: 'IPL - Indian Premier League',
+    url: 'https://www.iplt20.com/',
+    description: 'IPL cricket matches teams schedule and scores'
+  },
+  {
+    title: 'ICC - International Cricket Council',
+    url: 'https://www.icc-cricket.com/',
+    description: 'International cricket World Cup rankings and matches'
+  },
+  {
+    title: 'ESPNcricinfo',
+    url: 'https://www.espncricinfo.com/',
+    description: 'Cricket live scores match results and news'
+  },
+  {
+    title: 'Instagram',
+    url: 'https://www.instagram.com/',
+    description: 'Social media photos reels and videos'
+  },
+  {
+    title: 'Facebook',
+    url: 'https://www.facebook.com/',
+    description: 'Social media friends photos and videos'
+  },
+  {
+    title: 'Minecraft',
+    url: 'https://www.minecraft.net/',
+    description: 'Minecraft official gaming website'
+  },
+  {
+    title: 'Amazon India',
+    url: 'https://www.amazon.in/',
+    description: 'Online shopping electronics mobiles and products'
+  },
+  {
+    title: 'Flipkart',
+    url: 'https://www.flipkart.com/',
+    description: 'Indian online shopping website'
+  },
   {
     title: 'Wikipedia',
     url: 'https://en.wikipedia.org/',
