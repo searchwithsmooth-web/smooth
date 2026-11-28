@@ -433,62 +433,6 @@ function rank(words) {
 
 }
 
-  return index.map(site => {
-    let score = 0;
-    let matched = 0;
-    let strongMatches = 0;
-
-    for (const { word, idf } of stats) {
-      let weight = 0;
-
-      if (site.titleWords.has(word)) {
-        weight += 12;
-        strongMatches++;
-      }
-
-      if (site.descriptionWords.has(word)) {
-        weight += 5;
-      }
-
-      if (site.urlWords.has(word)) {
-        weight += 4;
-      }
-
-      if (site.contentWords.has(word)) {
-        weight += 1;
-      }
-
-      if (weight > 0) {
-        matched++;
-        score += weight * idf;
-      }
-    }
-
-    const coverage = matched / words.length;
-
-    if (coverage < 0.6) return null;
-
-    if (
-      (' ' + site.titleText + ' ')
-        .includes(' ' + phrase + ' ')
-    ) score += 35;
-
-    if (
-      (' ' + site.descriptionText + ' ')
-        .includes(' ' + phrase + ' ')
-    ) score += 12;
-
-    if (
-      (' ' + site.contentText + ' ')
-        .includes(' ' + phrase + ' ')
-    ) score += 2;
-
-    score *= coverage * coverage;
-
-    if (strongMatches === 0) {
-      score *= 0.5;
-    }
-
     return {
       title: site.title,
       url: site.url,
