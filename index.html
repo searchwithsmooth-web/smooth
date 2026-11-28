@@ -261,6 +261,7 @@ a{color:white}
   <button type="submit">Search</button>
 </form>
 
+<label for="voiceLang">Voice language:</label> <select id="voiceLang"><option value="en-IN">English</option><option value="hi-IN">Hindi</option></select>
 <div id="suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
 
 </div>
@@ -583,7 +584,7 @@ form.addEventListener('submit',async function(e){
 
     if(!data.length){
       results.textContent =
-        'No results found in the SMOOTH index.';
+        'No results available. Try another spelling or retry shortly.';
       return;
     }
 
@@ -769,7 +770,7 @@ form.addEventListener('submit',async e=>{
     results.appendChild(gallery);
 
   }catch(error){
-    if(error.name !== 'AbortError'){
+    if(error.name !== 'AbortError' && controller === searchController){
       results.textContent =
         'Image search unavailable.';
     }
@@ -904,13 +905,13 @@ function next(){
   credit.href=p.source;
 }
 
-setInterval(next,3000);
+setInterval(()=>{if(!document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) next();},8000);
 
 (async()=>{
 
-  for(let i=0;i<places.length;i+=3){
+  for(let i=0;i<Math.min(places.length,6);i+=2){
     await Promise.all(
-      places.slice(i,i+3).map(load)
+      places.slice(i,i+2).map(load)
     );
   }
 
@@ -1624,7 +1625,7 @@ form.addEventListener('submit',async e=>{
     const note = document.createElement('small');
 
     note.textContent =
-      'Extracted from the SMOOTH search index.';
+      'Extracted from search sources; check the linked sources for accuracy.';
 
     card.appendChild(note);
 
@@ -1658,7 +1659,7 @@ form.addEventListener('submit',async e=>{
 
     const recognition = new Speech();
 
-    recognition.lang = 'en-IN';
+    recognition.lang = document.getElementById('voiceLang').value;
     recognition.interimResults = false;
 
     recognition.onstart = () => {
