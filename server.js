@@ -283,7 +283,10 @@ function correctWord(word) {
 
   return tied ? word : best;
 }
+// SMOOTH RANKING CACHE
 
+let cachedRankingIndex = null;
+let cachedRankingDocuments = null;
 function rank(words) {
 
   words = [...new Set(words)];
@@ -296,7 +299,10 @@ function rank(words) {
   const k1 = 1.5;
   const b = 0.75;
 
-  const documents = index.map(site => {
+  if (cachedRankingIndex !== index ||
+    !cachedRankingDocuments) {
+
+  cachedRankingDocuments = index.map(site => {
 
     const tokens = String(site.contentText || '')
       .toLowerCase()
@@ -318,7 +324,11 @@ function rank(words) {
     };
 
   });
+  cachedRankingIndex = index;
 
+}
+
+const documents = cachedRankingDocuments;
   const avgLength = documents.reduce(
     (sum, doc) => sum + doc.length, 0
   ) / total;
