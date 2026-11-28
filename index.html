@@ -252,7 +252,13 @@ a{color:white}
   aria-controls="suggestions"
   required
 >
-<button type="submit">Search</button>
+<button type="button" id="micBtn"
+  aria-label="Voice Search"
+  title="Voice Search"
+  style="background:white;font-size:22px;padding:8px 12px;">
+  🎙️
+</button>
+  <button type="submit">Search</button>
 </form>
 
 <div id="suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
