@@ -237,7 +237,7 @@ a{color:white}
 <div id="suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
 
 </div>
-<div id="searchTabs" style="display:flex;justify-content:center;gap:12px;margin-top:18px">
+<div id="searchTabs" style="display:flex;justify-content:center;gap:12px;margin-top:18px;flex-wrap:wrap">
 
   <button type="button" id="allTab"
     style="background:#4285f4;color:white">
@@ -252,6 +252,11 @@ a{color:white}
   <button type="button" id="newsTab"
     style="background:white;color:#333">
     News
+  </button>
+
+  <button type="button" id="videosTab"
+    style="background:white;color:#333">
+    Videos
   </button>
 
 </div>
@@ -968,6 +973,175 @@ form.addEventListener('submit',async e=>{
 
       results.textContent =
         'News search unavailable.';
+
+    }
+
+  }
+
+},true);
+  // VIDEO SEARCH FRONTEND
+
+const videosTab = document.getElementById('videosTab');
+
+function updateVideoTab(){
+
+  videosTab.style.background =
+    searchMode === 'videos' ? '#4285f4' : 'white';
+
+  videosTab.style.color =
+    searchMode === 'videos' ? 'white' : '#333';
+
+}
+
+videosTab.addEventListener('click',()=>{
+
+  changeMode('videos');
+  updateNewsTab();
+  updateVideoTab();
+
+});
+
+allTab.addEventListener('click',updateVideoTab);
+imagesTab.addEventListener('click',updateVideoTab);
+newsTab.addEventListener('click',updateVideoTab);
+
+form.addEventListener('submit',async e=>{
+
+  if(searchMode !== 'videos') return;
+
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  const q = input.value.trim();
+
+  if(!q) return;
+
+  closeSuggestions();
+
+  if(searchController){
+    searchController.abort();
+  }
+
+  const controller = new AbortController();
+  searchController = controller;
+
+  results.textContent = 'Searching videos...';
+
+  try{
+
+    const response = await fetch(
+      '/api/videos?q=' + encodeURIComponent(q),
+      {signal:controller.signal}
+    );
+
+    if(!response.ok) throw new Error();
+
+    const data = await response.json();
+
+    if(controller !== searchController) return;
+
+    results.replaceChildren();
+
+    if(!data.length){
+      results.textContent = 'No videos found.';
+      return;
+    }
+
+    for(const item of data){
+
+      let safeURL;
+
+      try{
+        safeURL = new URL(item.url);
+
+        if(safeURL.origin !==
+          'https://www.youtube.com') continue;
+
+      }catch{
+        continue;
+      }
+
+      const card = document.createElement('div');
+
+      card.className = 'result';
+
+      card.style.cssText = `
+        display:flex;
+        flex-wrap:wrap;
+        gap:15px;
+        align-items:flex-start;
+      `;
+
+      const imageLink = document.createElement('a');
+
+      imageLink.href = safeURL.href;
+      imageLink.target = '_blank';
+      imageLink.rel = 'noopener noreferrer';
+
+      const thumbnail = document.createElement('img');
+
+      thumbnail.src = item.thumbnail;
+      thumbnail.alt = item.title;
+      thumbnail.loading = 'lazy';
+
+      thumbnail.style.cssText = `
+        width:180px;
+        max-width:100%;
+        aspect-ratio:16/9;
+        object-fit:cover;
+        border-radius:10px;
+      `;
+
+      imageLink.appendChild(thumbnail);
+
+      const info = document.createElement('div');
+
+      info.style.cssText = `
+        flex:1;
+        min-width:160px;
+        overflow-wrap:anywhere;
+      `;
+
+      const title = document.createElement('a');
+
+      title.href = safeURL.href;
+      title.textContent = item.title;
+      title.target = '_blank';
+      title.rel = 'noopener noreferrer';
+      title.style.fontSize = '18px';
+
+      const channel = document.createElement('p');
+
+      channel.textContent = item.channel + ' · YouTube';
+
+      const date = document.createElement('small');
+
+      date.textContent = new Date(
+        item.date
+      ).toLocaleDateString('en-IN');
+
+      const description = document.createElement('p');
+
+      description.textContent =
+        (item.description || '').slice(0,150);
+
+      description.style.fontSize = '13px';
+
+      info.append(title,channel,date,description);
+
+      card.append(imageLink,info);
+
+      results.appendChild(card);
+
+    }
+
+  }catch(error){
+
+    if(error.name !== 'AbortError' &&
+       controller === searchController){
+
+      results.textContent =
+        'Video search unavailable. Please try again later.';
 
     }
 
