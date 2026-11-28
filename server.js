@@ -433,18 +433,6 @@ function rank(words) {
 
 }
 
-    return {
-      title: site.title,
-      url: site.url,
-      description: site.description,
-      score: Number(score.toFixed(2))
-    };
-  })
-    .filter(Boolean)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 50);
-}
-
 function search(query) {
   refreshIndex();
 
