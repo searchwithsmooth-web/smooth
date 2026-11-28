@@ -589,7 +589,7 @@ const server = http.createServer(async (req, res) => {
         error: 'Method not allowed'
       }, 405);
     }
-if (url.pathname === '/sitemap.xml') {
+
 // SITEMAP
 if (url.pathname === '/sitemap.xml') {
   const sitemap = require('fs').readFileSync(
@@ -616,6 +616,7 @@ if (url.pathname === '/robots.txt') {
     'Sitemap: https://www.smooth.linkpc.net/sitemap.xml\n'
   );
 }
+    if (url.pathname === '/api/search') {
       return json(
         res,
         search(url.searchParams.get('q') || '')
