@@ -1088,7 +1088,40 @@ form.addEventListener('submit',async e=>{
       thumbnail.src = item.thumbnail;
       thumbnail.alt = item.title;
       thumbnail.loading = 'lazy';
+imageLink.style.position = 'relative';
+imageLink.style.display = 'inline-block';
 
+const durationBadge = document.createElement('span');
+
+const match = (item.duration || '').match(
+  /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/
+);
+
+if (match) {
+  const h = Number(match[1] || 0);
+  const m = Number(match[2] || 0);
+  const s = Number(match[3] || 0);
+
+  durationBadge.textContent = h
+    ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+    : `${m}:${String(s).padStart(2,'0')}`;
+
+  durationBadge.style.cssText = `
+    position:absolute;
+    bottom:8px;
+    right:6px;
+    background:rgba(0,0,0,0.85);
+    color:white;
+    padding:3px 6px;
+    border-radius:4px;
+    font-size:12px;
+    font-weight:bold;
+    pointer-events:none;
+    z-index:1;
+  `;
+
+  imageLink.appendChild(durationBadge);
+}
       thumbnail.style.cssText = `
         width:180px;
         max-width:100%;
@@ -1132,7 +1165,33 @@ form.addEventListener('submit',async e=>{
 
       description.style.fontSize = '13px';
 
-      info.append(title,channel,date,description);
+      const stats = document.createElement('div');
+
+const formatCount = value =>
+  new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 1
+  }).format(Number(value));
+
+const statParts = [];
+
+if (item.views != null) {
+  statParts.push(formatCount(item.views) + ' views');
+}
+
+if (item.likes != null) {
+  statParts.push(formatCount(item.likes) + ' likes');
+}
+
+stats.textContent = statParts.join(' · ');
+
+stats.style.cssText = `
+  font-size:13px;
+  opacity:0.8;
+  margin:5px 0;
+`;
+
+info.append(title,channel,stats,date,description);
 
       card.append(imageLink,info);
 
