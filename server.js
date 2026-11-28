@@ -577,6 +577,75 @@ function runCrawler() {
   });
 }
 
+
+// Shared query processing and bounded in-memory search cache.
+function cleanQuery(q) {
+  return String(q || '').normalize('NFKC').slice(0,200)
+    .replace(/\b(freefire|free fier)\b/gi,'Free Fire')
+    .replace(/\b(vdo|vidio|vedio|vids)\b/gi,'video')
+    .replace(/\b(dikhao|dikhaao|dikhaiye|dikha do|batao|bataye)\b/gi,' ')
+    .replace(/दिखाओ|दिखाइए|दिखा दो|बताओ/g,' ')
+    .replace(/वीडियो/g,'video').replace(/\s+/g,' ').trim();
+}
+const webCache = new Map(), pendingWeb = new Map();
+function plain(s) { return String(s || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(); }
+function validLink(s) { try { const u = new URL(s); return ['https:','http:'].includes(u.protocol) && !u.username && !u.password; } catch { return false; } }
+async function externalSearch(q) {
+  const u = new URL('https://searxng-latest-gapv.onrender.com/search');
+  u.search = new URLSearchParams({q,format:'json',safesearch:'2',language:/[\u0900-\u097f]/.test(q)?'hi-IN':'en-IN'});
+  const r = await fetch(u,{signal:AbortSignal.timeout(12000)});
+  if (!r.ok) throw new Error('External search unavailable');
+  const d = await r.json();
+  return (d.results || []).filter(x=>validLink(x.url)).slice(0,30).map(x=>({title:plain(x.title),url:x.url,description:plain(x.content).slice(0,700),source:'SearXNG'}));
+}
+async function wikiSearch(q) {
+  const lang = /[\u0900-\u097f]/.test(q)?'hi':'en';
+  const u = new URL(`https://${lang}.wikipedia.org/w/api.php`);
+  u.search = new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:'5',prop:'extracts|info',exintro:'1',explaintext:'1',exchars:'900',inprop:'url',format:'json'});
+  const r = await fetch(u,{signal:AbortSignal.timeout(6500),headers:{'User-Agent':'SMOOTH Search/2.0 (www.smooth.linkpc.net)'}});
+  if (!r.ok) return [];
+  const d = await r.json();
+  return Object.values(d.query?.pages || {}).sort((a,b)=>(a.index||0)-(b.index||0)).filter(x=>validLink(x.fullurl)).map(x=>({title:x.title,url:x.fullurl,description:plain(x.extract),source:'Wikipedia'}));
+}
+function relevance(q,x) {
+  const words=keywords(q), t=new Set(tokens(x.title+' '+x.description+' '+x.url));
+  return words.length ? words.filter(w=>t.has(w)).length/words.length : 0;
+}
+async function hybridSearch(raw) {
+  const q=cleanQuery(raw); if(!q) return [];
+  const key=q.toLowerCase(), old=webCache.get(key);
+  if(old && old.until>Date.now()) return old.items;
+  if(pendingWeb.has(key)) return pendingWeb.get(key);
+  if(pendingWeb.size>=24) return search(q).filter(x=>relevance(q,x)>=0.6);
+  const job=(async()=>{
+    refreshIndex();
+    const local=rank(keywords(q)).filter(x=>relevance(q,x)>=0.6);
+    const [external,wiki]=await Promise.all([externalSearch(q).catch(()=>[]),wikiSearch(q).catch(()=>[])]);
+    const seen=new Set();
+    const items=[...external,...wiki.filter(x=>relevance(q,x)>=0.4),...local].filter(x=>{
+      if(!validLink(x.url))return false;
+      const u=new URL(x.url);u.hash='';const k=u.href.replace(/\/$/,'');
+      if(seen.has(k))return false;seen.add(k);return true;
+    }).slice(0,35);
+    if(items.length){if(webCache.size>=200)webCache.delete(webCache.keys().next().value);webCache.set(key,{items,until:Date.now()+(external.length?300000:30000)});}
+    return items;
+  })();
+  pendingWeb.set(key,job);
+  try{return await job;}finally{pendingWeb.delete(key);}
+}
+async function answerQuery(q) {
+  const items=await hybridSearch(q);
+  const sources=items.filter(x=>x.description && relevance(q,x)>=0.4).sort((a,b)=>relevance(q,b)-relevance(q,a)).slice(0,8);
+  const seen=new Set(), paragraphs=[];
+  for(let i=0;i<sources.length;i++){
+    const sentences=sources[i].description.split(/(?<=[.!?।])\s+/).filter(x=>x.length>=25);
+    const chosen=sentences.filter(x=>!seen.has(normalize(x))).slice(0,2);
+    chosen.forEach(x=>seen.add(normalize(x)));
+    if(chosen.length)paragraphs.push(chosen.join(' ')+' ['+(i+1)+']');
+  }
+  return {query:q,answer:paragraphs.join('\n\n')||'Not enough relevant information. Try a more specific query or the All tab.',sources,engine:'SMOOTH Answer Engine 2.0'};
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(
@@ -617,150 +686,10 @@ if (url.pathname === '/robots.txt') {
   );
 }
 if (url.pathname === '/api/search') {
-  const q = (url.searchParams.get('q') || '')
-    .trim().slice(0, 200);
-
-  if (!q) return json(res, []);
-
-  const localResults = search(q);
-
-  if (localResults.length) {
-    return json(res, localResults);
-  }
-
-  try {
-    const apiURL = new URL(
-      'https://searxng-latest-gapv.onrender.com/search'
-    );
-
-    apiURL.searchParams.set('q', q);
-    apiURL.searchParams.set('format', 'json');
-    apiURL.searchParams.set('safesearch', '2');
-
-    const response = await fetch(apiURL, {
-      signal: AbortSignal.timeout(8000)
-    });
-
-    if (!response.ok) {
-      return json(res, []);
-    }
-
-    const data = await response.json();
-
-    const results = (data.results || [])
-      .filter(item =>
-        /^https?:\/\//i.test(item.url || '')
-      )
-      .slice(0, 20)
-      .map(item => ({
-        title: item.title || '',
-        url: item.url,
-        description: item.content || '',
-        source: 'SearXNG'
-      }));
-
-    return json(res, results);
-
-  } catch (error) {
-    console.error('SearXNG search failed:', error.message);
-    return json(res, []);
-  }
+  return json(res, await hybridSearch(url.searchParams.get('q')));
 }
-    // NEWS SEARCH API
-// VIDEO SEARCH API
-// SMOOTH ANSWER ENGINE V1
-
 if (url.pathname === '/api/answer') {
-
-  const q = (url.searchParams.get('q') || '').trim();
-
-  if (!q || q.length > 300) {
-    return json(res, {
-      answer: '',
-      sources: []
-    });
-  }
-
-  try {
-
-    const searchURL =
-      'http://127.0.0.1:' +
-      (process.env.PORT || 3000) +
-      '/api/search?q=' +
-      encodeURIComponent(q);
-
-    const response = await fetch(searchURL, {
-      signal: AbortSignal.timeout(10000)
-    });
-
-    if (!response.ok) {
-      throw new Error('Search unavailable');
-    }
-
-    const data = await response.json();
-
-    const sources = data
-      .filter(item => item.description && item.url)
-      .slice(0, 5)
-      .map(item => ({
-        title: item.title,
-        url: item.url,
-        description: item.description
-      }));
-
-    if (!sources.length) {
-
-      return json(res, {
-        answer: 'No relevant information found in the SMOOTH index.',
-        sources: []
-      });
-
-    }
-
-    const keywords = q.toLowerCase()
-      .split(/\s+/)
-      .filter(word => word.length > 2);
-
-    const sentences = sources.flatMap((item, i) =>
-      item.description
-        .split(/(?<=[.!?।])\s+/)
-        .filter(sentence => sentence.length > 30)
-        .map(sentence => ({
-          text: sentence,
-          source: i + 1,
-          score: keywords.filter(word =>
-            sentence.toLowerCase().includes(word)
-          ).length
-        }))
-    );
-
-    sentences.sort((a, b) => b.score - a.score);
-
-    const selected = sentences
-      .filter(item => item.score > 0)
-      .slice(0, 3);
-
-    const answer = selected.length
-      ? selected.map(item =>
-          item.text + ' [' + item.source + ']'
-        ).join('\n\n')
-      : 'Not enough relevant information to answer this question.';
-
-    return json(res, {
-      query: q,
-      answer,
-      sources,
-      engine: 'SMOOTH Answer Engine V1'
-    });
-
-  } catch (error) {
-
-    return json(res, {
-      error: 'Answer Engine unavailable'
-    }, 502);
-
-  }
-
+  return json(res, await answerQuery(cleanQuery(url.searchParams.get('q'))));
 }
 if (url.pathname === '/api/videos') {
 
@@ -992,7 +921,7 @@ if (url.pathname === '/api/news/latest') {
 }
 if (url.pathname === '/api/news') {
 
-  const q = (url.searchParams.get('q') || '').trim();
+  const q = cleanQuery(url.searchParams.get('q')); 
 
   if (!q) {
     return json(res, []);
@@ -1055,8 +984,7 @@ if (url.pathname === '/api/news') {
 
 }
     if (url.pathname === '/api/images') {
-      const q = (url.searchParams.get('q') || '')
-        .trim().slice(0, 150);
+      const q = cleanQuery(url.searchParams.get('q')).slice(0,150);
 
       if (!q) return json(res, []);
 
@@ -1128,7 +1056,7 @@ if (url.pathname === '/api/news') {
 
       return json(res, {
         engine: 'SMOOTH',
-        version: '6.0',
+        version: '2.0-hybrid',
         indexedPages: index.length,
         crawlerRunning
       });
