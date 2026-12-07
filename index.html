@@ -484,7 +484,7 @@ function scheduleSuggestions(){
 
   suggestionTimer = setTimeout(()=>{
     loadSuggestions(q,version);
-  },250);
+  },180);
 }
 
 input.addEventListener('input',scheduleSuggestions);
@@ -625,10 +625,10 @@ form.addEventListener('submit',async function(e){
 
     if(controller !== searchController) return;
 
-    const ai = await overview;
+    let ai = null;
     if(controller !== searchController || searchMode !== 'all') return;
     results.replaceChildren();
-    if(ai) results.append(overviewCard(ai));
+    overview.then(value=>{if(value && controller===searchController && searchMode==="all"){ai=value; results.prepend(overviewCard(value)); if(value.founder && !data.length){const n=results.lastChild;if(n?.nodeType===3)n.remove();}}});
 
     if(!data.length){
       if(!ai?.founder) results.append(document.createTextNode(
