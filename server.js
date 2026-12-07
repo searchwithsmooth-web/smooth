@@ -633,7 +633,18 @@ async function hybridSearch(raw) {
   pendingWeb.set(key,job);
   try{return await job;}finally{pendingWeb.delete(key);}
 }
+function founderQuery(q) {
+  const t = normalize(q);
+  return /^(krish pandey|कृष पांडे|कृष पाण्डेय)$/.test(t) ||
+    (/(owner|founder|creator|developer|मालिक|संस्थापक|बनाया|निर्माता|malik|banaya)/.test(t) &&
+     /(smooth|स्मूथ|website|search engine|वेबसाइट|सर्च इंजन|this site|this engine)/.test(t));
+}
 async function answerQuery(q) {
+  if (founderQuery(q)) return {
+    query:q, founder:true,
+    answer:'Krish Pandey is the Founder & Developer of SMOOTH.',
+    sources:[], engine:'SMOOTH Answer Engine 2.0'
+  };
   const items=await hybridSearch(q);
   const sources=items.filter(x=>x.description && relevance(q,x)>=0.4).sort((a,b)=>relevance(q,b)-relevance(q,a)).slice(0,8);
   const seen=new Set(), paragraphs=[];
@@ -1076,6 +1087,10 @@ if (url.pathname === '/api/news') {
         )
       );
     }
+if (url.pathname === '/founder.png') {
+  res.writeHead(200, {'Content-Type':'image/png'});
+  return res.end(fs.readFileSync(path.join(__dirname,'founder.png')));
+}
 if (url.pathname === '/favicon.svg') {
   res.writeHead(200, {
     'Content-Type': 'image/svg+xml'
