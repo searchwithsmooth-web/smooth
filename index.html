@@ -545,10 +545,53 @@ document.addEventListener('click',e=>{
   }
 });
 
+function founderCard(){
+  const card = document.createElement('div');
+  card.className = 'result';
+  card.style.cssText = 'background:linear-gradient(135deg,#e1efff,#fff);color:#183e4c;padding:24px;text-align:center';
+  const photo = document.createElement('img');
+  photo.src = '/founder.png';
+  photo.alt = 'Founder portrait';
+  photo.style.cssText = 'width:140px;height:140px;object-fit:cover;border-radius:50%;background:#dbeafe';
+  const name = document.createElement('h2');
+  name.textContent = 'KRISH PANDEY';
+  const role = document.createElement('p');
+  role.textContent = 'Founder & Developer of SMOOTH';
+  const mission = document.createElement('p');
+  mission.textContent = 'To do something meaningful for my country, India, through technology and innovation.';
+  card.append(photo,name,role,mission);
+  return card;
+}
+function overviewCard(data){
+  if(data.founder) return founderCard();
+  const card = document.createElement('div');
+  card.className = 'result';
+  const heading = document.createElement('h2');
+  heading.textContent = '✦ AI Overview';
+  heading.style.color = '#4285f4';
+  const answer = document.createElement('p');
+  answer.style.whiteSpace = 'pre-wrap';
+  answer.textContent = data.answer || 'No answer available.';
+  card.append(heading,answer);
+  (data.sources || []).forEach((item,i)=>{
+    try {
+      const u = new URL(item.url);
+      if(!['http:','https:'].includes(u.protocol)) return;
+      const a = document.createElement('a');
+      a.href=u.href; a.target='_blank'; a.rel='noopener noreferrer';
+      a.textContent='['+(i+1)+'] '+item.title;
+      a.style.cssText='display:block;font-size:14px;margin-top:8px';
+      card.append(a);
+    } catch {}
+  });
+  return card;
+}
+
 // SMOOTH SEARCH ENGINE
 
 form.addEventListener('submit',async function(e){
 
+  if(searchMode !== 'all') return;
   e.preventDefault();
 
   const q = input.value.trim();
@@ -567,6 +610,8 @@ form.addEventListener('submit',async function(e){
   results.textContent = 'Searching SMOOTH...';
 
   try{
+    const overview = fetch('/api/answer?q='+encodeURIComponent(q),{signal:controller.signal})
+      .then(r=>r.ok?r.json():null).catch(()=>null);
     const response = await fetch(
       '/api/search?q=' + encodeURIComponent(q),
       {signal:controller.signal}
@@ -580,11 +625,14 @@ form.addEventListener('submit',async function(e){
 
     if(controller !== searchController) return;
 
+    const ai = await overview;
+    if(controller !== searchController || searchMode !== 'all') return;
     results.replaceChildren();
+    if(ai) results.append(overviewCard(ai));
 
     if(!data.length){
-      results.textContent =
-        'No results available. Try another spelling or retry shortly.';
+      if(!ai?.founder) results.append(document.createTextNode(
+        'No web results available. Try another spelling or retry shortly.'));
       return;
     }
 
@@ -1559,6 +1607,7 @@ form.addEventListener('submit',async e=>{
        searchMode !== 'ai') return;
 
     results.replaceChildren();
+    if(data.founder){ results.append(founderCard()); return; }
 
     const card = document.createElement('div');
     card.className = 'result';
